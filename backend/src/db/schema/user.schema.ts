@@ -1,0 +1,16 @@
+import { pgTable, varchar, uuid, boolean, date, timestamp } from "drizzle-orm/pg-core";
+
+export const usersTable = pgTable("users", {
+  id: uuid().primaryKey().defaultRandom(),
+  username: varchar({ length: 50 }).unique().notNull(),
+  email: varchar({ length: 255 }).unique().notNull(),
+  password: varchar({ length: 255 }).notNull(),
+  isEmailVerified: boolean().notNull().default(false),
+  emailVerificationToken: varchar({ length: 255 }), // will be generate later
+  emailVerificationTokenExpiry: timestamp({ withTimezone: true }),
+  forgotPasswordToken: varchar({ length: 255 }), // will be generate later
+  forgotPasswordTokenExpiry: timestamp({ withTimezone: true }),
+  refreshToken: varchar({ length: 255 }),
+  createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+});
