@@ -1,5 +1,6 @@
 import { drizzle } from "drizzle-orm/neon-http";
 import { DATABASE_URL } from "../config/env";
+import * as schema from "./schema/user.schema";
 
 export const db = drizzle(DATABASE_URL);
 
