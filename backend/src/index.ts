@@ -1,9 +1,20 @@
-import { Hono } from 'hono'
+import "dotenv/config";
+import app from "./app";
+import { connectDB } from "./db";
+import { PORT } from "./config/env";
 
-const app = new Hono()
+async function startServer() {
+  try {
+    await connectDB();
+    Bun.serve({
+      fetch: app.fetch,
+      port: PORT,
+    });
+    console.log(`Server is running on http://loaclhost:${PORT}`);
+  } catch (error: unknown) {
+    console.error("Server startup failed:", error);
+    process.exit(1);
+  }
+}
 
-app.get('/', (c) => {
-  return c.text('Hello Hono!')
-})
-
-export default app
+startServer();
