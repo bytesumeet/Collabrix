@@ -12,7 +12,10 @@ export const usersTable = pgTable("users", {
   forgotPasswordTokenExpiry: timestamp({ withTimezone: true }),
   refreshToken: varchar({ length: 255 }),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp({ withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
 });
 
 // infered types

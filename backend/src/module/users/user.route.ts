@@ -1,6 +1,7 @@
 import { Hono } from "hono";
-import { registerUser } from "./user.controller";
+import { loginUser, registerUser } from "./user.controller";
 
 export const userRouter = new Hono();
 
-userRouter.post("/register", registerUser);
+userRouter.post("/sign-up", registerUser);
+userRouter.post("/sign-in", loginUser);
