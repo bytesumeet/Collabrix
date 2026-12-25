@@ -1,12 +1,13 @@
-import { Context } from "hono";
+import type { Context } from "hono";
+import { sign } from "hono/jwt";
+import { eq, or } from "drizzle-orm";
+import { setCookie } from "hono/cookie";
 import { usersTable } from "../../db/schema/user.schema";
 import type { IUser, INewUser } from "../../db/schema/user.schema";
 import { STATUS_CODES } from "../../constants";
 import { db } from "../../db";
-import { eq, or } from "drizzle-orm";
-import { sign } from "hono/jwt";
 import { JWT_ACCESS_TOKEN_SECRET, JWT_REFRESH_TOKEN_SECRET } from "../../config/env";
-import { setCookie } from "hono/cookie";
+import type { AppEnv } from "../../types/hono";
 
 async function generateAccessAndRefreshToken(
   userId: string,
@@ -27,20 +28,22 @@ async function generateAccessAndRefreshToken(
   const now = Math.floor(Date.now() / 1000);
   const accessToken = await sign(
     {
-      id: user.id,
+      sub: user.id,
       username: user.username,
       email: user.email,
       isEmailVerified: user.isEmailVerified,
       exp: now + 60 * 15,
     },
     JWT_ACCESS_TOKEN_SECRET,
+    "HS256",
   );
   const refreshToken = await sign(
     {
-      id: user.id,
+      sub: user.id,
       exp: now + 60 * 60 * 24 * 10, // 10days
     },
     JWT_REFRESH_TOKEN_SECRET,
+    "HS256",
   );
   return { accessToken, refreshToken };
 }
@@ -201,4 +204,13 @@ export const loginUser = async (c: Context) => {
       STATUS_CODES.INTERNAL_SERVER_ERROR,
     );
   }
+};
+
+export const currentUser = async (c: Context<AppEnv>) => {
+  const user = c.get("user");
+  return c.json({
+    statusCode: STATUS_CODES.OK,
+    message: "user fetched successfully",
+    data: user,
+  });
 };
