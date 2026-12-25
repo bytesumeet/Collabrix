@@ -7,24 +7,25 @@ import { db } from "../db";
 import { usersTable } from "../db/schema/user.schema";
 import { STATUS_CODES } from "../constants";
 import { JWT_REFRESH_TOKEN_SECRET } from "../config/env";
+import { ApiError } from "../utils/apiError.util";
 
 export const authMiddleware = async (c: Context<AppEnv>, next: Next) => {
   try {
-    const incomingToken: string = getCookie(c, "refreshToken") as string;
-    if (!incomingToken) {
-      return c.json(
-        { statusCode: STATUS_CODES.UNAUTHORIZED, message: "Unauthorized: Token missing" },
-        STATUS_CODES.UNAUTHORIZED,
-      );
+    const incomingAccessToken: string = getCookie(c, "accessToken") as string;
+    // const incomingRefreshToken: string = getCookie(c, "refreshToken") as string
+    if (!incomingAccessToken) {
+      throw new ApiError(STATUS_CODES.UNAUTHORIZED, "Unauthorized");
     }
-    const decodedTokenInfo = await verify(incomingToken, JWT_REFRESH_TOKEN_SECRET, "HS256");
+    const decodedTokenInfo = await verify(incomingAccessToken, JWT_REFRESH_TOKEN_SECRET, "HS256");
+    if (
+      typeof decodedTokenInfo.exp !== "number" ||
+      decodedTokenInfo.exp <= Math.floor(Date.now() / 1000)
+    ) {
+      throw new ApiError(STATUS_CODES.UNAUTHORIZED, "Unauthorized");
+    }
     const userId: unknown = decodedTokenInfo?.sub;
-    console.log(userId);
     if (typeof userId !== "string") {
-      return c.json(
-        { statusCode: STATUS_CODES.UNAUTHORIZED, message: "Invalid token payload" },
-        STATUS_CODES.UNAUTHORIZED,
-      );
+      throw new ApiError(STATUS_CODES.UNAUTHORIZED, "Unauthorized");
     }
     const [user] = await db
       .select({
@@ -37,20 +38,14 @@ export const authMiddleware = async (c: Context<AppEnv>, next: Next) => {
       .where(eq(usersTable.id, userId))
       .limit(1);
     if (!user) {
-      return c.json(
-        { statusCode: STATUS_CODES.UNAUTHORIZED, message: "User not found" },
-        STATUS_CODES.UNAUTHORIZED,
-      );
+      throw new ApiError(STATUS_CODES.UNAUTHORIZED, "Unauthorized");
     }
     c.set("user", user);
     await next();
   } catch (error: unknown) {
-    if (error instanceof Error) {
-      return c.json({
-        statusCode: STATUS_CODES.INTERNAL_SERVER_ERROR,
-        message: "Failed to verify the authentication token",
-        data: null,
-      });
+    if (error instanceof ApiError) {
+      throw error;
     }
+    throw new ApiError(STATUS_CODES.UNAUTHORIZED, "Failed to verify the authentication token");
   }
 };
