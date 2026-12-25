@@ -1,7 +1,7 @@
 import type { Context } from "hono";
 import { sign } from "hono/jwt";
 import { eq, or } from "drizzle-orm";
-import { setCookie } from "hono/cookie";
+import { setCookie, deleteCookie } from "hono/cookie";
 import { usersTable } from "../../db/schema/user.schema";
 import type { IUser, INewUser } from "../../db/schema/user.schema";
 import { STATUS_CODES } from "../../constants";
@@ -214,3 +214,5 @@ export const currentUser = async (c: Context<AppEnv>) => {
     data: user,
   });
 };
+
+export const logoutUser = async (c: Context<AppEnv>) => {}
