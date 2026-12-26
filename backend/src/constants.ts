@@ -1,3 +1,5 @@
+import { RESEND_VERIFY_EMAIL_TEMPLATE_ID } from "./config/env";
+
 export const STATUS_CODES = {
   // 2xx Success
   OK: 200,
@@ -21,5 +23,14 @@ export const STATUS_CODES = {
   BAD_GATEWAY: 502,
   SERVICE_UNAVAILABLE: 503,
 } as const;
+
+export const EMAIL_TEMPLATE_ID = {
+  VERIFY: RESEND_VERIFY_EMAIL_TEMPLATE_ID,
+  RESET_PASSWORD: "your-resend-reset-template-id",
+  INVITATION: "your-resend-invitation-template-id",
+  WELCOME: "your-resend-welcome-template-id",
+} as const;
+
+export type EmailType = keyof typeof EMAIL_TEMPLATE_ID;
 
 export type StatusCode = (typeof STATUS_CODES)[keyof typeof STATUS_CODES];

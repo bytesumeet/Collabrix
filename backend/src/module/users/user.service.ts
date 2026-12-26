@@ -1,0 +1,303 @@
+import { sign, verify } from "hono/jwt";
+import { eq, or } from "drizzle-orm";
+import { usersTable } from "../../db/schema/user.schema";
+import type { IUser, INewUser } from "../../db/schema/user.schema";
+import { STATUS_CODES } from "../../constants";
+import { db } from "../../db";
+import {
+  APP_URL,
+  JWT_ACCESS_TOKEN_SECRET,
+  JWT_REFRESH_TOKEN_SECRET,
+} from "../../config/env";
+import { ApiError } from "../../utils/apiError.util";
+import sendEmail from "../../service/email.service";
+import type {
+  LoginUserInput,
+  RegisterUserInput,
+  ResendVerificationEmailInput,
+} from "./user.validation";
+
+const EMAIL_VERIFICATION_TTL_MS = 15 * 60 * 1000;
+const ACCESS_TOKEN_TTL_SECONDS = 60 * 60;
+const REFRESH_TOKEN_TTL_SECONDS = 60 * 60 * 24 * 90;
+
+function generateEmailVerificationToken() {
+  const unHashedToken = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("hex");
+  const hashedToken = Bun.CryptoHasher.hash("sha256", unHashedToken, "hex");
+  const emailVerificationTokenExpiry = new Date(Date.now() + EMAIL_VERIFICATION_TTL_MS);
+
+  return { unHashedToken, hashedToken, emailVerificationTokenExpiry };
+}
+
+async function sendVerificationEmail(
+  user: { username: string; email: string },
+  unHashedToken: string,
+) {
+  await sendEmail({
+    to: user.email,
+    type: "VERIFY",
+    variables: {
+      USERNAME: user.username,
+      VERIFICATION_URL: `${APP_URL}/api/v1/users/verify-email/${unHashedToken}`,
+      EXPIRES_IN: "15 minutes",
+    },
+  });
+}
+
+async function generateAccessAndRefreshToken(
+  userId: string,
+): Promise<{ accessToken: string; refreshToken: string }> {
+  const [user] = await db
+    .select({
+      id: usersTable.id,
+      username: usersTable.username,
+      email: usersTable.email,
+      isEmailVerified: usersTable.isEmailVerified,
+    })
+    .from(usersTable)
+    .where(eq(usersTable.id, userId))
+    .limit(1);
+
+  if (!user) {
+    throw new ApiError(STATUS_CODES.INTERNAL_SERVER_ERROR, "Failed to generate token");
+  }
+
+  const now = Math.floor(Date.now() / 1000);
+  const accessToken = await sign(
+    {
+      sub: user.id,
+      username: user.username,
+      email: user.email,
+      isEmailVerified: user.isEmailVerified,
+      exp: now + ACCESS_TOKEN_TTL_SECONDS,
+    },
+    JWT_ACCESS_TOKEN_SECRET,
+    "HS256",
+  );
+  const refreshToken = await sign(
+    {
+      sub: user.id,
+      exp: now + REFRESH_TOKEN_TTL_SECONDS,
+    },
+    JWT_REFRESH_TOKEN_SECRET,
+    "HS256",
+  );
+
+  return { accessToken, refreshToken };
+}
+
+export async function registerUserService({
+  username,
+  email,
+  password,
+}: RegisterUserInput) {
+  const existingUsers = await db
+    .select({
+      username: usersTable.username,
+      email: usersTable.email,
+    })
+    .from(usersTable)
+    .where(or(eq(usersTable.username, username), eq(usersTable.email, email)))
+    .limit(2);
+
+  if (existingUsers.some((user) => user.username === username)) {
+    throw new ApiError(STATUS_CODES.CONFLICT, "User already exists with this username", {
+      field: "username",
+      reason: "Username is already taken",
+    });
+  }
+
+  if (existingUsers.some((user) => user.email === email)) {
+    throw new ApiError(STATUS_CODES.CONFLICT, "User already exists with this email", {
+      field: "email",
+      reason: "Email is already registered",
+    });
+  }
+
+  const hashedPassword = await Bun.password.hash(password, {
+    algorithm: "argon2id",
+    memoryCost: 19456,
+    timeCost: 2,
+  });
+
+  const { unHashedToken, hashedToken, emailVerificationTokenExpiry } =
+    generateEmailVerificationToken();
+
+  const newUser: INewUser = {
+    username,
+    email,
+    password: hashedPassword,
+    emailVerificationToken: hashedToken,
+    emailVerificationTokenExpiry,
+  };
+
+  const [user] = await db.insert(usersTable).values(newUser).returning({
+    id: usersTable.id,
+    username: usersTable.username,
+    email: usersTable.email,
+    isEmailVerified: usersTable.isEmailVerified,
+  });
+
+  await sendVerificationEmail(user, unHashedToken);
+
+  return user;
+}
+
+export async function loginUserService({ email, password }: LoginUserInput) {
+  const users: IUser[] = await db
+    .select()
+    .from(usersTable)
+    .where(eq(usersTable.email, email))
+    .limit(1);
+
+  if (users.length === 0) {
+    throw new ApiError(STATUS_CODES.UNAUTHORIZED, "Invalid credentials");
+  }
+
+  const user = users[0];
+  const passwordValid = await Bun.password.verify(password, user.password);
+  if (!passwordValid) {
+    throw new ApiError(STATUS_CODES.UNAUTHORIZED, "Invalid credentials");
+  }
+
+  if (!user.isEmailVerified) {
+    throw new ApiError(
+      STATUS_CODES.FORBIDDEN,
+      "Please verify your email before logging in",
+    );
+  }
+
+  const { accessToken, refreshToken } = await generateAccessAndRefreshToken(user.id);
+  await db.update(usersTable).set({ refreshToken }).where(eq(usersTable.id, user.id));
+
+  return {
+    user: {
+      id: user.id,
+      username: user.username,
+      email: user.email,
+      isEmailVerified: user.isEmailVerified,
+    },
+    accessToken,
+    refreshToken,
+  };
+}
+
+export async function logoutUserService(userId: string) {
+  await db.update(usersTable).set({ refreshToken: null }).where(eq(usersTable.id, userId));
+}
+
+export async function refreshAccessTokenService(incomingRefreshToken: string) {
+  let decodedTokenInfo: Record<string, unknown>;
+  try {
+    decodedTokenInfo = await verify(incomingRefreshToken, JWT_REFRESH_TOKEN_SECRET, "HS256");
+  } catch {
+    throw new ApiError(STATUS_CODES.UNAUTHORIZED, "Unauthorized");
+  }
+
+  if (
+    typeof decodedTokenInfo.exp !== "number" ||
+    decodedTokenInfo.exp <= Math.floor(Date.now() / 1000)
+  ) {
+    throw new ApiError(STATUS_CODES.UNAUTHORIZED, "Unauthorized");
+  }
+
+  const userId = decodedTokenInfo.sub;
+  if (typeof userId !== "string") {
+    throw new ApiError(STATUS_CODES.UNAUTHORIZED, "Unauthorized");
+  }
+
+  const [user] = await db
+    .select()
+    .from(usersTable)
+    .where(eq(usersTable.id, userId))
+    .limit(1);
+
+  if (!user || user.refreshToken !== incomingRefreshToken) {
+    throw new ApiError(STATUS_CODES.UNAUTHORIZED, "Unauthorized");
+  }
+
+  const { accessToken, refreshToken } = await generateAccessAndRefreshToken(userId);
+  await db.update(usersTable).set({ refreshToken }).where(eq(usersTable.id, user.id));
+
+  return { accessToken, refreshToken };
+}
+
+export async function verifyEmailService(token: string) {
+  const hashedToken = Bun.CryptoHasher.hash("sha256", token, "hex");
+
+  const [user] = await db
+    .select({
+      id: usersTable.id,
+      username: usersTable.username,
+      email: usersTable.email,
+      isEmailVerified: usersTable.isEmailVerified,
+      emailVerificationTokenExpiry: usersTable.emailVerificationTokenExpiry,
+    })
+    .from(usersTable)
+    .where(eq(usersTable.emailVerificationToken, hashedToken))
+    .limit(1);
+
+  if (!user) {
+    throw new ApiError(STATUS_CODES.BAD_REQUEST, "Invalid or expired verification token");
+  }
+
+  if (
+    !user.emailVerificationTokenExpiry ||
+    user.emailVerificationTokenExpiry.getTime() <= Date.now()
+  ) {
+    throw new ApiError(STATUS_CODES.BAD_REQUEST, "Verification token has expired");
+  }
+
+  const [updatedUser] = await db
+    .update(usersTable)
+    .set({
+      isEmailVerified: true,
+      emailVerificationToken: null,
+      emailVerificationTokenExpiry: null,
+    })
+    .where(eq(usersTable.id, user.id))
+    .returning({
+      id: usersTable.id,
+      username: usersTable.username,
+      email: usersTable.email,
+      isEmailVerified: usersTable.isEmailVerified,
+    });
+
+  return updatedUser;
+}
+
+export async function resendVerificationEmailService({
+  email,
+}: ResendVerificationEmailInput) {
+  const [user] = await db
+    .select({
+      id: usersTable.id,
+      username: usersTable.username,
+      email: usersTable.email,
+      isEmailVerified: usersTable.isEmailVerified,
+    })
+    .from(usersTable)
+    .where(eq(usersTable.email, email))
+    .limit(1);
+
+  if (!user) {
+    throw new ApiError(STATUS_CODES.NOT_FOUND, "User with this email does not exist");
+  }
+
+  if (user.isEmailVerified)   {
+    throw new ApiError(STATUS_CODES.BAD_REQUEST, "Email is already verified");
+  }
+
+  const { unHashedToken, hashedToken, emailVerificationTokenExpiry } =
+    generateEmailVerificationToken();
+
+  await db
+    .update(usersTable)
+    .set({
+      emailVerificationToken: hashedToken,
+      emailVerificationTokenExpiry,
+    })
+    .where(eq(usersTable.id, user.id));
+
+  await sendVerificationEmail(user, unHashedToken);
+}
