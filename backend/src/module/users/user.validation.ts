@@ -15,20 +15,26 @@ export const registerUserSchema = z.object({
   username: z
     .string({ error: "Username is required" })
     .trim()
-    .min(1, "Username is required")
-    .max(50, "Username must be at most 50 characters"),
+    .min(3, "Username must be at least 3 characters")
+    .max(50, "Username must be at most 50 characters")
+    .regex(
+      /^(?!.*\.\.)(?!.*\.$)(?!\d+$)[a-zA-Z0-9_][a-zA-Z0-9._]{2,49}$/,
+      "Username can only contain letters, numbers, underscores, and single dots (not at the start or end, and not all digits)",
+    ),
   email: emailSchema,
   password: z
     .string({ error: "Password is required" })
     .min(8, "Password must be at least 8 characters")
-    .max(128, "Password must be at most 128 characters"),
+    .max(128, "Password must be at most 128 characters")
+    .regex(
+      /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9\s])\S{8,128}$/,
+      "Password must include uppercase, lowercase, number, and special character with no spaces",
+    ),
 });
 
 export const loginUserSchema = z.object({
   email: emailSchema,
-  password: z
-    .string({ error: "Password is required" })
-    .min(1, "Password is required"),
+  password: z.string({ error: "Password is required" }).min(1, "Password is required"),
 });
 
 export const verifyEmailParamSchema = z.object({
@@ -47,10 +53,7 @@ export type LoginUserInput = z.infer<typeof loginUserSchema>;
 export type VerifyEmailParamInput = z.infer<typeof verifyEmailParamSchema>;
 export type ResendVerificationEmailInput = z.infer<typeof resendVerificationEmailSchema>;
 
-export function parseValidatedParams<T extends z.ZodType>(
-  c: Context,
-  schema: T,
-): z.infer<T> {
+export function parseValidatedParams<T extends z.ZodType>(c: Context, schema: T): z.infer<T> {
   const parsed = schema.safeParse(c.req.param());
   if (!parsed.success) {
     const errors = parsed.error.issues.map((issue) => ({
