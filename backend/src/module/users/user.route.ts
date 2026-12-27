@@ -1,11 +1,13 @@
 import { Hono } from "hono";
 import {
   currentUser,
+  forgotPassword,
   loginUser,
   logoutUser,
   refreshAccessToken,
   registerUser,
   resendVerificationEmail,
+  resetPassword,
   verifyEmail,
 } from "./user.controller";
 import { authMiddleware } from "../../middleware/auth.middleware";
@@ -18,4 +20,6 @@ userRouter.post("/sign-out", authMiddleware, logoutUser);
 userRouter.post("/refresh-token", refreshAccessToken);
 userRouter.get("/verify-email/:token", verifyEmail);
 userRouter.post("/resend-verification-email", resendVerificationEmail);
+userRouter.post("/forgot-password", forgotPassword);
+userRouter.post("/reset-password/:token", resetPassword);
 userRouter.get("/me", authMiddleware, currentUser);

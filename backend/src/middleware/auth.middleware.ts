@@ -30,26 +30,26 @@ function extractAccessToken(c: Context): string | undefined {
 export const authMiddleware = async (c: Context<AppEnv>, next: Next) => {
   const incomingAccessToken = extractAccessToken(c);
   if (!incomingAccessToken) {
-    throw new ApiError(STATUS_CODES.UNAUTHORIZED, "Unauthorized");
+    throw new ApiError(STATUS_CODES.UNAUTHORIZED, "Unauthorized Request");
   }
 
   let decodedTokenInfo: Record<string, unknown>;
   try {
     decodedTokenInfo = await verify(incomingAccessToken, JWT_ACCESS_TOKEN_SECRET, "HS256");
   } catch {
-    throw new ApiError(STATUS_CODES.UNAUTHORIZED, "Invalid or expired authentication token");
+    throw new ApiError(STATUS_CODES.UNAUTHORIZED, "Unauthorized Request");
   }
 
   if (
     typeof decodedTokenInfo.exp !== "number" ||
-    decodedTokenInfo.exp <= Math.floor(Date.now() / 1000)
+    decodedTokenInfo.exp <= Math.floor(Date.now() / 1000) // seconds
   ) {
-    throw new ApiError(STATUS_CODES.UNAUTHORIZED, "Unauthorized");
+    throw new ApiError(STATUS_CODES.UNAUTHORIZED, "Unauthorized Request");
   }
 
   const userId = decodedTokenInfo.sub;
   if (typeof userId !== "string" || !UUID_REGEX.test(userId)) {
-    throw new ApiError(STATUS_CODES.UNAUTHORIZED, "Unauthorized");
+    throw new ApiError(STATUS_CODES.UNAUTHORIZED, "Unauthorized Request");
   }
 
   const [user] = await db
@@ -64,7 +64,7 @@ export const authMiddleware = async (c: Context<AppEnv>, next: Next) => {
     .limit(1);
 
   if (!user) {
-    throw new ApiError(STATUS_CODES.UNAUTHORIZED, "Unauthorized");
+    throw new ApiError(STATUS_CODES.UNAUTHORIZED, "Unauthorized Request");
   }
 
   c.set("user", user);

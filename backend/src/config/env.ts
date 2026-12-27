@@ -14,6 +14,10 @@ const envSchema = z.object({
   RESEND_VERIFY_EMAIL_TEMPLATE_ID: z
     .string()
     .min(1, "RESEND_VERIFY_EMAIL_TEMPLATE_ID is required"),
+  RESEND_RESET_PASSWORD_TEMPLATE_ID: z.preprocess(
+    emptyToUndefined,
+    z.string().min(1).optional(),
+  ),
   RESEND_EMAIL_FROM: z.preprocess(
     emptyToUndefined,
     z.string().min(1).default("Collabrix <noreply@sumits.dev>"),
@@ -43,6 +47,7 @@ export const {
   JWT_ACCESS_TOKEN_SECRET,
   JWT_REFRESH_TOKEN_SECRET,
   RESEND_VERIFY_EMAIL_TEMPLATE_ID,
+  RESEND_RESET_PASSWORD_TEMPLATE_ID,
   RESEND_API_KEY,
   RESEND_EMAIL_FROM,
   NODE_ENV,

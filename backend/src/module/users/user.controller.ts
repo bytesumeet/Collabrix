@@ -6,19 +6,24 @@ import type { AppEnv } from "../../types/hono";
 import { ApiError } from "../../utils/apiError.util";
 import { ApiResponse } from "../../utils/apiResponse.util";
 import {
+  forgotPasswordSchema,
   loginUserSchema,
   parseValidatedBody,
   parseValidatedParams,
   registerUserSchema,
   resendVerificationEmailSchema,
+  resetPasswordParamSchema,
+  resetPasswordSchema,
   verifyEmailParamSchema,
 } from "./user.validation";
 import {
+  forgotPasswordService,
   loginUserService,
   logoutUserService,
   refreshAccessTokenService,
   registerUserService,
   resendVerificationEmailService,
+  resetPasswordService,
   verifyEmailService,
 } from "./user.service";
 
@@ -121,6 +126,27 @@ export const resendVerificationEmail = async (c: Context) => {
 
   return c.json(
     new ApiResponse(STATUS_CODES.OK, "Verification email sent successfully"),
+    STATUS_CODES.OK,
+  );
+};
+
+export const forgotPassword = async (c: Context) => {
+  const payload = await parseValidatedBody(c, forgotPasswordSchema);
+  await forgotPasswordService(payload);
+
+  return c.json(
+    new ApiResponse(STATUS_CODES.OK, "Password reset email sent successfully"),
+    STATUS_CODES.OK,
+  );
+};
+
+export const resetPassword = async (c: Context) => {
+  const { token } = parseValidatedParams(c, resetPasswordParamSchema);
+  const payload = await parseValidatedBody(c, resetPasswordSchema);
+  await resetPasswordService(token, payload);
+
+  return c.json(
+    new ApiResponse(STATUS_CODES.OK, "Password reset successfully"),
     STATUS_CODES.OK,
   );
 };

@@ -7,9 +7,18 @@ const emailSchema = z
   .string({ error: "Email is required" })
   .trim()
   .toLowerCase()
-  .min(1, "Email is required")
+  .min(3, "Email is required")
   .max(255, "Email must be at most 255 characters")
   .pipe(z.email("Invalid email address"));
+
+const passwordSchema = z
+  .string({ error: "Password is required" })
+  .min(8, "Password must be at least 8 characters")
+  .max(128, "Password must be at most 128 characters")
+  .regex(
+    /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9\s])\S{8,128}$/,
+    "Password must include uppercase, lowercase, number, and special character with no spaces",
+  );
 
 export const registerUserSchema = z.object({
   username: z
@@ -22,14 +31,7 @@ export const registerUserSchema = z.object({
       "Username can only contain letters, numbers, underscores, and single dots (not at the start or end, and not all digits)",
     ),
   email: emailSchema,
-  password: z
-    .string({ error: "Password is required" })
-    .min(8, "Password must be at least 8 characters")
-    .max(128, "Password must be at most 128 characters")
-    .regex(
-      /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9\s])\S{8,128}$/,
-      "Password must include uppercase, lowercase, number, and special character with no spaces",
-    ),
+  password: passwordSchema,
 });
 
 export const loginUserSchema = z.object({
@@ -48,10 +50,28 @@ export const resendVerificationEmailSchema = z.object({
   email: emailSchema,
 });
 
+export const forgotPasswordSchema = z.object({
+  email: emailSchema,
+});
+
+export const resetPasswordParamSchema = z.object({
+  token: z
+    .string({ error: "Reset token is required" })
+    .trim()
+    .regex(/^[0-9a-f]{64}$/i, "Invalid reset token"),
+});
+
+export const resetPasswordSchema = z.object({
+  password: passwordSchema,
+});
+
 export type RegisterUserInput = z.infer<typeof registerUserSchema>;
 export type LoginUserInput = z.infer<typeof loginUserSchema>;
 export type VerifyEmailParamInput = z.infer<typeof verifyEmailParamSchema>;
 export type ResendVerificationEmailInput = z.infer<typeof resendVerificationEmailSchema>;
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+export type ResetPasswordParamInput = z.infer<typeof resetPasswordParamSchema>;
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 
 export function parseValidatedParams<T extends z.ZodType>(c: Context, schema: T): z.infer<T> {
   const parsed = schema.safeParse(c.req.param());

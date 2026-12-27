@@ -1,4 +1,7 @@
-import { RESEND_VERIFY_EMAIL_TEMPLATE_ID } from "./config/env";
+import {
+  RESEND_RESET_PASSWORD_TEMPLATE_ID,
+  RESEND_VERIFY_EMAIL_TEMPLATE_ID,
+} from "./config/env";
 
 export const STATUS_CODES = {
   // 2xx Success
@@ -26,7 +29,7 @@ export const STATUS_CODES = {
 
 export const EMAIL_TEMPLATE_ID = {
   VERIFY: RESEND_VERIFY_EMAIL_TEMPLATE_ID,
-  RESET_PASSWORD: "your-resend-reset-template-id",
+  RESET_PASSWORD: RESEND_RESET_PASSWORD_TEMPLATE_ID ?? "",
   INVITATION: "your-resend-invitation-template-id",
   WELCOME: "your-resend-welcome-template-id",
 } as const;

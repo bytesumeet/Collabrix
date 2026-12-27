@@ -15,6 +15,9 @@ interface ISendEmail {
 const sendEmail = async ({ to, type, variables }: ISendEmail) => {
   try {
     const templateId = EMAIL_TEMPLATE_ID[type];
+    if (!templateId) {
+      throw new Error(`Missing email template ID for ${type}`);
+    }
 
     const { data, error } = await resend.emails.send({
       from: RESEND_EMAIL_FROM,
