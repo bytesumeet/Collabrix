@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import {
+  changePassword,
   currentUser,
   forgotPassword,
   loginUser,
@@ -22,4 +23,6 @@ userRouter.get("/verify-email/:token", verifyEmail);
 userRouter.post("/resend-verification-email", resendVerificationEmail);
 userRouter.post("/forgot-password", forgotPassword);
 userRouter.post("/reset-password/:token", resetPassword);
+// Protected routes
+userRouter.post("/change-password", authMiddleware, changePassword);
 userRouter.get("/me", authMiddleware, currentUser);

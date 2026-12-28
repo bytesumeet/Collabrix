@@ -65,6 +65,18 @@ export const resetPasswordSchema = z.object({
   password: passwordSchema,
 });
 
+export const changePasswordSchema = z
+  .object({
+    previousPassword: z
+      .string({ error: "Previous password is required" })
+      .min(1, "Previous password is required"),
+    newPassword: passwordSchema,
+  })
+  .refine((data) => data.previousPassword !== data.newPassword, {
+    message: "New password must be different from previous password",
+    path: ["newPassword"],
+  });
+
 export type RegisterUserInput = z.infer<typeof registerUserSchema>;
 export type LoginUserInput = z.infer<typeof loginUserSchema>;
 export type VerifyEmailParamInput = z.infer<typeof verifyEmailParamSchema>;
@@ -72,6 +84,7 @@ export type ResendVerificationEmailInput = z.infer<typeof resendVerificationEmai
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 export type ResetPasswordParamInput = z.infer<typeof resetPasswordParamSchema>;
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 
 export function parseValidatedParams<T extends z.ZodType>(c: Context, schema: T): z.infer<T> {
   const parsed = schema.safeParse(c.req.param());

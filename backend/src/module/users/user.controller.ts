@@ -6,6 +6,7 @@ import type { AppEnv } from "../../types/hono";
 import { ApiError } from "../../utils/apiError.util";
 import { ApiResponse } from "../../utils/apiResponse.util";
 import {
+  changePasswordSchema,
   forgotPasswordSchema,
   loginUserSchema,
   parseValidatedBody,
@@ -17,6 +18,7 @@ import {
   verifyEmailParamSchema,
 } from "./user.validation";
 import {
+  changePasswordService,
   forgotPasswordService,
   loginUserService,
   logoutUserService,
@@ -147,6 +149,17 @@ export const resetPassword = async (c: Context) => {
 
   return c.json(
     new ApiResponse(STATUS_CODES.OK, "Password reset successfully"),
+    STATUS_CODES.OK,
+  );
+};
+
+export const changePassword = async (c: Context<AppEnv>) => {
+  const user = c.get("user");
+  const payload = await parseValidatedBody(c, changePasswordSchema);
+  await changePasswordService(user.id, payload);
+
+  return c.json(
+    new ApiResponse(STATUS_CODES.OK, "Password changed successfully"),
     STATUS_CODES.OK,
   );
 };

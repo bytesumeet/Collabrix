@@ -1,10 +1,27 @@
 import { Hono } from "hono";
+import { cors } from "hono/cors";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { userRouter } from "./module/users/user.route";
 import { ApiError } from "./utils/apiError.util";
+import { ApiResponse } from "./utils/apiResponse.util";
 import { STATUS_CODES } from "./constants";
+import { CORS_ORIGIN } from "./config/env";
 
 const app = new Hono();
+
+const allowedOrigins = CORS_ORIGIN.split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+app.use(
+  "*",
+  cors({
+    origin: allowedOrigins.length === 1 ? allowedOrigins[0] : allowedOrigins,
+    credentials: true,
+    allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowHeaders: ["Content-Type", "Authorization"],
+  }),
+);
 
 app.onError((err, c) => {
   if (err instanceof ApiError) {
@@ -28,6 +45,17 @@ app.onError((err, c) => {
       success: false,
     },
     STATUS_CODES.INTERNAL_SERVER_ERROR,
+  );
+});
+
+app.get("/api/v1/health", (c) => {
+  return c.json(
+    new ApiResponse(STATUS_CODES.OK, "Server is healthy", {
+      status: "ok",
+      uptime: process.uptime(),
+      timestamp: new Date().toISOString(),
+    }),
+    STATUS_CODES.OK,
   );
 });
 

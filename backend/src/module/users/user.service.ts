@@ -8,6 +8,7 @@ import { APP_URL, JWT_ACCESS_TOKEN_SECRET, JWT_REFRESH_TOKEN_SECRET } from "../.
 import { ApiError } from "../../utils/apiError.util";
 import sendEmail from "../../service/email.service";
 import type {
+  ChangePasswordInput,
   ForgotPasswordInput,
   LoginUserInput,
   RegisterUserInput,
@@ -368,5 +369,35 @@ export async function resetPasswordService(token: string, { password }: ResetPas
       forgotPasswordTokenExpiry: null,
       refreshToken: null,
     })
+    .where(eq(usersTable.id, user.id));
+}
+
+export async function changePasswordService(
+  userId: string,
+  { previousPassword, newPassword }: ChangePasswordInput,
+) {
+  const [user] = await db
+    .select({
+      id: usersTable.id,
+      password: usersTable.password,
+    })
+    .from(usersTable)
+    .where(eq(usersTable.id, userId))
+    .limit(1);
+
+  if (!user) {
+    throw new ApiError(STATUS_CODES.NOT_FOUND, "User not found");
+  }
+
+  const passwordValid = await Bun.password.verify(previousPassword, user.password);
+  if (!passwordValid) {
+    throw new ApiError(STATUS_CODES.BAD_REQUEST, "Previous password is incorrect");
+  }
+
+  const hashedPassword = await hashPassword(newPassword);
+
+  await db
+    .update(usersTable)
+    .set({ password: hashedPassword })
     .where(eq(usersTable.id, user.id));
 }

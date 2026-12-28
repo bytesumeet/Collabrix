@@ -30,6 +30,10 @@ const envSchema = z.object({
     emptyToUndefined,
     z.url("APP_URL must be a valid URL").default("http://localhost:8080"),
   ),
+  CORS_ORIGIN: z.preprocess(
+    emptyToUndefined,
+    z.string().min(1).default("http://localhost:5173"),
+  ),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);
@@ -52,4 +56,5 @@ export const {
   RESEND_EMAIL_FROM,
   NODE_ENV,
   APP_URL,
+  CORS_ORIGIN,
 } = parsedEnv.data;
