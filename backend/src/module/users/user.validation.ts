@@ -1,7 +1,5 @@
 import { z } from "zod";
-import type { Context } from "hono";
-import { STATUS_CODES } from "../../constants";
-import { ApiError } from "../../utils/apiError.util";
+export { parseValidatedBody, parseValidatedParams } from "../../utils/validation.util";
 
 const emailSchema = z
   .string({ error: "Email is required" })
@@ -85,39 +83,3 @@ export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 export type ResetPasswordParamInput = z.infer<typeof resetPasswordParamSchema>;
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
-
-export function parseValidatedParams<T extends z.ZodType>(c: Context, schema: T): z.infer<T> {
-  const parsed = schema.safeParse(c.req.param());
-  if (!parsed.success) {
-    const errors = parsed.error.issues.map((issue) => ({
-      field: issue.path.join(".") || "params",
-      reason: issue.message,
-    }));
-    throw new ApiError(STATUS_CODES.BAD_REQUEST, "Validation failed", errors);
-  }
-
-  return parsed.data;
-}
-
-export async function parseValidatedBody<T extends z.ZodType>(
-  c: Context,
-  schema: T,
-): Promise<z.infer<T>> {
-  let rawBody: unknown;
-  try {
-    rawBody = await c.req.json();
-  } catch {
-    throw new ApiError(STATUS_CODES.BAD_REQUEST, "Invalid JSON payload");
-  }
-
-  const parsed = schema.safeParse(rawBody);
-  if (!parsed.success) {
-    const errors = parsed.error.issues.map((issue) => ({
-      field: issue.path.join(".") || "body",
-      reason: issue.message,
-    }));
-    throw new ApiError(STATUS_CODES.BAD_REQUEST, "Validation failed", errors);
-  }
-
-  return parsed.data;
-}

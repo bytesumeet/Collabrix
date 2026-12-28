@@ -2,7 +2,13 @@ import { sign, verify } from "hono/jwt";
 import { eq, or } from "drizzle-orm";
 import { usersTable } from "../../db/schema/user.schema";
 import type { IUser, INewUser } from "../../db/schema/user.schema";
-import { STATUS_CODES } from "../../constants";
+import {
+  ACCESS_TOKEN_TTL_SECONDS,
+  EMAIL_VERIFICATION_TTL_MS,
+  FORGOT_PASSWORD_TTL_MS,
+  REFRESH_TOKEN_TTL_SECONDS,
+  STATUS_CODES,
+} from "../../constants";
 import { db } from "../../db";
 import { APP_URL, JWT_ACCESS_TOKEN_SECRET, JWT_REFRESH_TOKEN_SECRET } from "../../config/env";
 import { ApiError } from "../../utils/apiError.util";
@@ -15,11 +21,6 @@ import type {
   ResendVerificationEmailInput,
   ResetPasswordInput,
 } from "./user.validation";
-
-const EMAIL_VERIFICATION_TTL_MS = 15 * 60 * 1000;
-const FORGOT_PASSWORD_TTL_MS = 15 * 60 * 1000;
-const ACCESS_TOKEN_TTL_SECONDS = 60 * 60;
-const REFRESH_TOKEN_TTL_SECONDS = 60 * 60 * 24 * 90;
 
 function hashPassword(password: string) {
   return Bun.password.hash(password, {

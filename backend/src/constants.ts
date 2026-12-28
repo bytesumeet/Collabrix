@@ -34,6 +34,25 @@ export const EMAIL_TEMPLATE_ID = {
   WELCOME: "your-resend-welcome-template-id",
 } as const;
 
+export const PROJECT_STATUS = {
+  PLANNING: "planning",
+  ON_HOLD: "on_hold",
+  COMPLETED: "completed",
+} as const;
+
+export const PROJECT_STATUS_VALUES = [
+  PROJECT_STATUS.PLANNING,
+  PROJECT_STATUS.ON_HOLD,
+  PROJECT_STATUS.COMPLETED,
+] as const;
+
+export const ACCESS_TOKEN_TTL_SECONDS = 60 * 60;
+export const REFRESH_TOKEN_TTL_SECONDS = 60 * 60 * 24 * 90;
+export const EMAIL_VERIFICATION_TTL_MS = 15 * 60 * 1000;
+export const FORGOT_PASSWORD_TTL_MS = 15 * 60 * 1000;
+
 export type EmailType = keyof typeof EMAIL_TEMPLATE_ID;
 
 export type StatusCode = (typeof STATUS_CODES)[keyof typeof STATUS_CODES];
+
+export type ProjectStatus = (typeof PROJECT_STATUS_VALUES)[number];

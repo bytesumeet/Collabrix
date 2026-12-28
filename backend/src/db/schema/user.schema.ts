@@ -6,9 +6,9 @@ export const usersTable = pgTable("users", {
   email: varchar({ length: 255 }).unique().notNull(),
   password: varchar({ length: 255 }).notNull(),
   isEmailVerified: boolean().notNull().default(false),
-  emailVerificationToken: varchar({ length: 255 }), // will be generate later
+  emailVerificationToken: varchar({ length: 255 }).unique(), // will be generate later
   emailVerificationTokenExpiry: timestamp({ withTimezone: true }),
-  forgotPasswordToken: varchar({ length: 255 }), // will be generate later
+  forgotPasswordToken: varchar({ length: 255 }).unique(), // will be generate later
   forgotPasswordTokenExpiry: timestamp({ withTimezone: true }),
   refreshToken: varchar({ length: 255 }),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),

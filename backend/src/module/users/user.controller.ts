@@ -1,6 +1,10 @@
 import type { Context } from "hono";
 import { setCookie, deleteCookie, getCookie } from "hono/cookie";
-import { STATUS_CODES } from "../../constants";
+import {
+  ACCESS_TOKEN_TTL_SECONDS,
+  REFRESH_TOKEN_TTL_SECONDS,
+  STATUS_CODES,
+} from "../../constants";
 import { NODE_ENV } from "../../config/env";
 import type { AppEnv } from "../../types/hono";
 import { ApiError } from "../../utils/apiError.util";
@@ -30,8 +34,6 @@ import {
 } from "./user.service";
 
 const IS_PRODUCTION = NODE_ENV === "production";
-const ACCESS_TOKEN_MAX_AGE = 60 * 60;
-const REFRESH_TOKEN_MAX_AGE = 60 * 60 * 24 * 90;
 
 function setAuthCookies(c: Context, accessToken: string, refreshToken: string) {
   setCookie(c, "accessToken", accessToken, {
@@ -39,14 +41,14 @@ function setAuthCookies(c: Context, accessToken: string, refreshToken: string) {
     secure: IS_PRODUCTION,
     sameSite: "Lax",
     path: "/",
-    maxAge: ACCESS_TOKEN_MAX_AGE,
+    maxAge: ACCESS_TOKEN_TTL_SECONDS,
   });
   setCookie(c, "refreshToken", refreshToken, {
     httpOnly: true,
     secure: IS_PRODUCTION,
     sameSite: "Lax",
     path: "/",
-    maxAge: REFRESH_TOKEN_MAX_AGE,
+    maxAge: REFRESH_TOKEN_TTL_SECONDS,
   });
 }
 
