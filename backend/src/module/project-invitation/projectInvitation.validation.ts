@@ -11,7 +11,13 @@ export const invitationIdParamSchema = z.object({
 });
 
 export const createProjectInvitationSchema = z.object({
-  userId: z.uuid("Invalid user ID"),
+  email: z
+    .string({ error: "Email is required" })
+    .trim()
+    .toLowerCase()
+    .min(1, "Email is required")
+    .max(255, "Email must be at most 255 characters")
+    .pipe(z.email("Invalid email address")),
 });
 
 export type InvitationProjectParamInput = z.infer<typeof invitationProjectParamSchema>;

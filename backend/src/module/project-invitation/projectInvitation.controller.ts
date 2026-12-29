@@ -19,14 +19,14 @@ import {
 export const createProjectInvitation = async (c: Context<AppEnv>) => {
   const user = c.get("user");
   const { projectId } = parseValidatedParams(c, invitationProjectParamSchema);
-  const { userId: targetUserId } = await parseValidatedBody(
+  const { email } = await parseValidatedBody(
     c,
     createProjectInvitationSchema,
   );
   const invitation = await createProjectInvitationService(
     projectId,
     user.id,
-    targetUserId,
+    email,
   );
 
   return c.json(

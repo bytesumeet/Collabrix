@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, inArray } from "drizzle-orm";
+import { and, desc, eq, gt, or } from "drizzle-orm";
 import { db } from "../../db";
 import { projectsTable } from "../../db/schema/project.schema";
 import { projectMembersTable } from "../../db/schema/projectMember.schema";
@@ -25,7 +25,7 @@ function isUniqueConstraintError(error: unknown): boolean {
 export async function createProjectInvitationService(
   projectId: string,
   requesterId: string,
-  targetUserId: string,
+  targetEmail: string,
 ) {
   const [project] = await db
     .select({
@@ -65,6 +65,8 @@ export async function createProjectInvitationService(
     );
   }
 
+  const normalizedEmail = targetEmail.trim().toLowerCase();
+
   const users = await db
     .select({
       id: usersTable.id,
@@ -72,14 +74,16 @@ export async function createProjectInvitationService(
       email: usersTable.email,
     })
     .from(usersTable)
-    .where(inArray(usersTable.id, [requesterId, targetUserId]));
+    .where(or(eq(usersTable.email, normalizedEmail), eq(usersTable.id, requesterId)));
 
-  const targetUser = users.find((u) => u.id === targetUserId);
+  const targetUser = users.find((u) => u.email === normalizedEmail);
   const requester = users.find((u) => u.id === requesterId);
 
   if (!targetUser) {
     throw new ApiError(STATUS_CODES.NOT_FOUND, "User not found");
   }
+
+  const targetUserId = targetUser.id;
 
   const [existingMembership] = await db
     .select({ id: projectMembersTable.id })
