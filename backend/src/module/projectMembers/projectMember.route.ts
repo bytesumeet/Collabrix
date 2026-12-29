@@ -1,9 +1,15 @@
 import { Hono } from "hono";
 import { authMiddleware } from "../../middleware/auth.middleware";
-import { addProjectMember } from "./projectMember.controller";
+import {
+  getProjectMembers,
+  removeProjectMember,
+  updateProjectMemberRole,
+} from "./projectMember.controller";
 
 export const projectMemberRouter = new Hono();
 
 projectMemberRouter.use("*", authMiddleware);
 
-projectMemberRouter.post("/:projectId/members", addProjectMember);
+projectMemberRouter.get("/:projectId/members", getProjectMembers);
+projectMemberRouter.patch("/:projectId/members/:targetUserId/role", updateProjectMemberRole);
+projectMemberRouter.delete("/:projectId/members/:targetUserId", removeProjectMember);

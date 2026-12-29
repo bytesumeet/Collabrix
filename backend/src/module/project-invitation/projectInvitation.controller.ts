@@ -12,6 +12,7 @@ import {
 import {
   acceptProjectInvitationService,
   createProjectInvitationService,
+  getMyPendingInvitationsService,
   rejectProjectInvitationService,
 } from "./projectInvitation.service";
 
@@ -52,6 +53,16 @@ export const rejectProjectInvitation = async (c: Context<AppEnv>) => {
 
   return c.json(
     new ApiResponse(STATUS_CODES.OK, "Project invitation rejected successfully", invitation),
+    STATUS_CODES.OK,
+  );
+};
+
+export const getMyPendingInvitations = async (c: Context<AppEnv>) => {
+  const user = c.get("user");
+  const invitations = await getMyPendingInvitationsService(user.id);
+
+  return c.json(
+    new ApiResponse(STATUS_CODES.OK, "Pending invitations fetched successfully", invitations),
     STATUS_CODES.OK,
   );
 };

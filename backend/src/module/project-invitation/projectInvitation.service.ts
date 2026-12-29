@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, gt, inArray } from "drizzle-orm";
 import { db } from "../../db";
 import { projectsTable } from "../../db/schema/project.schema";
 import { projectMembersTable } from "../../db/schema/projectMember.schema";
@@ -219,23 +219,47 @@ export async function acceptProjectInvitationService(
     await db
       .update(projectInvitationsTable)
       .set({ status: INVITATION_STATUS.EXPIRED })
-      .where(eq(projectInvitationsTable.id, invitation.id));
+      .where(
+        and(
+          eq(projectInvitationsTable.id, invitation.id),
+          eq(projectInvitationsTable.status, INVITATION_STATUS.PENDING),
+        ),
+      );
 
     throw new ApiError(STATUS_CODES.BAD_REQUEST, "Invitation has expired");
   }
 
   return db.transaction(async (tx) => {
-    let member: {
-      id: string;
-      projectId: string;
-      userId: string;
-      role: string;
-      createdAt: Date;
-      updatedAt: Date;
-    };
+    const [updatedInvitation] = await tx
+      .update(projectInvitationsTable)
+      .set({ status: INVITATION_STATUS.ACCEPTED })
+      .where(
+        and(
+          eq(projectInvitationsTable.id, invitation.id),
+          eq(projectInvitationsTable.status, INVITATION_STATUS.PENDING),
+          gt(projectInvitationsTable.expiresAt, new Date()),
+        ),
+      )
+      .returning({
+        id: projectInvitationsTable.id,
+        projectId: projectInvitationsTable.projectId,
+        invitedBy: projectInvitationsTable.invitedBy,
+        invitedUserId: projectInvitationsTable.invitedUserId,
+        status: projectInvitationsTable.status,
+        expiresAt: projectInvitationsTable.expiresAt,
+        createdAt: projectInvitationsTable.createdAt,
+        updatedAt: projectInvitationsTable.updatedAt,
+      });
+
+    if (!updatedInvitation) {
+      throw new ApiError(
+        STATUS_CODES.CONFLICT,
+        "Invitation is no longer pending or has expired",
+      );
+    }
 
     try {
-      const [insertedMember] = await tx
+      const [member] = await tx
         .insert(projectMembersTable)
         .values({
           projectId: invitation.projectId,
@@ -251,42 +275,16 @@ export async function acceptProjectInvitationService(
           updatedAt: projectMembersTable.updatedAt,
         });
 
-      member = insertedMember;
+      return {
+        invitation: updatedInvitation,
+        member,
+      };
     } catch (error) {
       if (isUniqueConstraintError(error)) {
         throw new ApiError(STATUS_CODES.CONFLICT, "User is already a member of this project");
       }
       throw error;
     }
-
-    const [updatedInvitation] = await tx
-      .update(projectInvitationsTable)
-      .set({ status: INVITATION_STATUS.ACCEPTED })
-      .where(
-        and(
-          eq(projectInvitationsTable.id, invitation.id),
-          eq(projectInvitationsTable.status, INVITATION_STATUS.PENDING),
-        ),
-      )
-      .returning({
-        id: projectInvitationsTable.id,
-        projectId: projectInvitationsTable.projectId,
-        invitedBy: projectInvitationsTable.invitedBy,
-        invitedUserId: projectInvitationsTable.invitedUserId,
-        status: projectInvitationsTable.status,
-        expiresAt: projectInvitationsTable.expiresAt,
-        createdAt: projectInvitationsTable.createdAt,
-        updatedAt: projectInvitationsTable.updatedAt,
-      });
-
-    if (!updatedInvitation) {
-      throw new ApiError(STATUS_CODES.BAD_REQUEST, "Invitation is no longer pending");
-    }
-
-    return {
-      invitation: updatedInvitation,
-      member,
-    };
   });
 }
 
@@ -299,6 +297,7 @@ export async function rejectProjectInvitationService(
       id: projectInvitationsTable.id,
       invitedUserId: projectInvitationsTable.invitedUserId,
       status: projectInvitationsTable.status,
+      expiresAt: projectInvitationsTable.expiresAt,
     })
     .from(projectInvitationsTable)
     .where(eq(projectInvitationsTable.id, invitationId))
@@ -322,10 +321,30 @@ export async function rejectProjectInvitationService(
     );
   }
 
+  if (invitation.expiresAt.getTime() <= Date.now()) {
+    await db
+      .update(projectInvitationsTable)
+      .set({ status: INVITATION_STATUS.EXPIRED })
+      .where(
+        and(
+          eq(projectInvitationsTable.id, invitation.id),
+          eq(projectInvitationsTable.status, INVITATION_STATUS.PENDING),
+        ),
+      );
+
+    throw new ApiError(STATUS_CODES.BAD_REQUEST, "Invitation has expired");
+  }
+
   const [updatedInvitation] = await db
     .update(projectInvitationsTable)
     .set({ status: INVITATION_STATUS.REJECTED })
-    .where(eq(projectInvitationsTable.id, invitation.id))
+    .where(
+      and(
+        eq(projectInvitationsTable.id, invitation.id),
+        eq(projectInvitationsTable.status, INVITATION_STATUS.PENDING),
+        gt(projectInvitationsTable.expiresAt, new Date()),
+      ),
+    )
     .returning({
       id: projectInvitationsTable.id,
       projectId: projectInvitationsTable.projectId,
@@ -337,5 +356,41 @@ export async function rejectProjectInvitationService(
       updatedAt: projectInvitationsTable.updatedAt,
     });
 
+  if (!updatedInvitation) {
+    throw new ApiError(
+      STATUS_CODES.CONFLICT,
+      "Invitation is no longer pending or has expired",
+    );
+  }
+
   return updatedInvitation;
+}
+
+export async function getMyPendingInvitationsService(userId: string) {
+  return db
+    .select({
+      id: projectInvitationsTable.id,
+      status: projectInvitationsTable.status,
+      createdAt: projectInvitationsTable.createdAt,
+      expiresAt: projectInvitationsTable.expiresAt,
+      project: {
+        id: projectsTable.id,
+        title: projectsTable.title,
+      },
+      invitedBy: {
+        id: usersTable.id,
+        username: usersTable.username,
+      },
+    })
+    .from(projectInvitationsTable)
+    .innerJoin(projectsTable, eq(projectInvitationsTable.projectId, projectsTable.id))
+    .innerJoin(usersTable, eq(projectInvitationsTable.invitedBy, usersTable.id))
+    .where(
+      and(
+        eq(projectInvitationsTable.invitedUserId, userId),
+        eq(projectInvitationsTable.status, INVITATION_STATUS.PENDING),
+        gt(projectInvitationsTable.expiresAt, new Date()),
+      ),
+    )
+    .orderBy(desc(projectInvitationsTable.createdAt));
 }

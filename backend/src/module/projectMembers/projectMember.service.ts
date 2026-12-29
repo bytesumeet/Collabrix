@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq, ne } from "drizzle-orm";
 import { db } from "../../db";
 import { projectsTable } from "../../db/schema/project.schema";
 import { projectMembersTable } from "../../db/schema/projectMember.schema";
@@ -6,15 +6,116 @@ import { usersTable } from "../../db/schema/user.schema";
 import { PROJECT_ROLE, STATUS_CODES } from "../../constants";
 import { ApiError } from "../../utils/apiError.util";
 
-function isUniqueConstraintError(error: unknown): boolean {
-  if (!error || typeof error !== "object") {
-    return false;
+export type UpdatableProjectRole =
+  | typeof PROJECT_ROLE.ADMIN
+  | typeof PROJECT_ROLE.MEMBER;
+
+export async function updateProjectMemberRoleService(
+  projectId: string,
+  requesterId: string,
+  targetUserId: string,
+  role: UpdatableProjectRole,
+) {
+  if (role !== PROJECT_ROLE.ADMIN && role !== PROJECT_ROLE.MEMBER) {
+    throw new ApiError(
+      STATUS_CODES.BAD_REQUEST,
+      "Role must be either project_admin or member",
+    );
   }
-  const err = error as { code?: string; cause?: { code?: string } };
-  return err.code === "23505" || err.cause?.code === "23505";
+
+  const [project] = await db
+    .select({ id: projectsTable.id })
+    .from(projectsTable)
+    .where(eq(projectsTable.id, projectId))
+    .limit(1);
+
+  if (!project) {
+    throw new ApiError(STATUS_CODES.NOT_FOUND, "Project not found");
+  }
+
+  const [requesterMembership] = await db
+    .select({ role: projectMembersTable.role })
+    .from(projectMembersTable)
+    .where(
+      and(
+        eq(projectMembersTable.projectId, projectId),
+        eq(projectMembersTable.userId, requesterId),
+      ),
+    )
+    .limit(1);
+
+  if (!requesterMembership) {
+    throw new ApiError(STATUS_CODES.FORBIDDEN, "You are not a member of this project");
+  }
+
+  if (requesterMembership.role !== PROJECT_ROLE.OWNER) {
+    throw new ApiError(
+      STATUS_CODES.FORBIDDEN,
+      "Only the project owner can update member roles",
+    );
+  }
+
+  if (requesterId === targetUserId) {
+    throw new ApiError(
+      STATUS_CODES.BAD_REQUEST,
+      "Project owner cannot change their own role",
+    );
+  }
+
+  const [targetMembership] = await db
+    .select({
+      id: projectMembersTable.id,
+      role: projectMembersTable.role,
+    })
+    .from(projectMembersTable)
+    .where(
+      and(
+        eq(projectMembersTable.projectId, projectId),
+        eq(projectMembersTable.userId, targetUserId),
+      ),
+    )
+    .limit(1);
+
+  if (!targetMembership) {
+    throw new ApiError(STATUS_CODES.NOT_FOUND, "Project member not found");
+  }
+
+  if (targetMembership.role === role) {
+    throw new ApiError(
+      STATUS_CODES.BAD_REQUEST,
+      "Member already has this role",
+    );
+  }
+
+  if (targetMembership.role === PROJECT_ROLE.OWNER) {
+    throw new ApiError(
+      STATUS_CODES.BAD_REQUEST,
+      "Cannot change the role of the project owner",
+    );
+  }
+
+  const [updatedMember] = await db
+    .update(projectMembersTable)
+    .set({ role })
+    .where(
+      and(
+        eq(projectMembersTable.projectId, projectId),
+        eq(projectMembersTable.userId, targetUserId),
+      ),
+    )
+    .returning({
+      id: projectMembersTable.id,
+      projectId: projectMembersTable.projectId,
+      userId: projectMembersTable.userId,
+      role: projectMembersTable.role,
+      createdAt: projectMembersTable.createdAt,
+      updatedAt: projectMembersTable.updatedAt,
+    });
+
+  return updatedMember;
 }
 
-export async function addProjectMemberService(
+export async function removeProjectMemberService(
   projectId: string,
   requesterId: string,
   targetUserId: string,
@@ -50,22 +151,22 @@ export async function addProjectMemberService(
   ) {
     throw new ApiError(
       STATUS_CODES.FORBIDDEN,
-      "Only project owners and admins can add members",
+      "Only project owners and admins can remove members",
     );
   }
 
-  const [targetUser] = await db
-    .select({ id: usersTable.id })
-    .from(usersTable)
-    .where(eq(usersTable.id, targetUserId))
-    .limit(1);
-
-  if (!targetUser) {
-    throw new ApiError(STATUS_CODES.NOT_FOUND, "User not found");
+  if (requesterId === targetUserId) {
+    throw new ApiError(
+      STATUS_CODES.BAD_REQUEST,
+      "You cannot remove yourself from the project",
+    );
   }
 
-  const [existingMembership] = await db
-    .select({ id: projectMembersTable.id })
+  const [targetMembership] = await db
+    .select({
+      id: projectMembersTable.id,
+      role: projectMembersTable.role,
+    })
     .from(projectMembersTable)
     .where(
       and(
@@ -75,32 +176,99 @@ export async function addProjectMemberService(
     )
     .limit(1);
 
-  if (existingMembership) {
-    throw new ApiError(STATUS_CODES.CONFLICT, "User is already a member of this project");
+  if (!targetMembership) {
+    throw new ApiError(STATUS_CODES.NOT_FOUND, "Project member not found");
   }
 
-  try {
-    const [newMember] = await db
-      .insert(projectMembersTable)
-      .values({
-        projectId,
-        userId: targetUserId,
-        role: PROJECT_ROLE.MEMBER,
-      })
-      .returning({
-        id: projectMembersTable.id,
-        projectId: projectMembersTable.projectId,
-        userId: projectMembersTable.userId,
-        role: projectMembersTable.role,
-        createdAt: projectMembersTable.createdAt,
-        updatedAt: projectMembersTable.updatedAt,
-      });
-
-    return newMember;
-  } catch (error) {
-    if (isUniqueConstraintError(error)) {
-      throw new ApiError(STATUS_CODES.CONFLICT, "User is already a member of this project");
-    }
-    throw error;
+  if (targetMembership.role === PROJECT_ROLE.OWNER) {
+    throw new ApiError(STATUS_CODES.FORBIDDEN, "Project owner cannot be removed");
   }
+
+  if (
+    requesterMembership.role === PROJECT_ROLE.ADMIN &&
+    targetMembership.role !== PROJECT_ROLE.MEMBER
+  ) {
+    throw new ApiError(
+      STATUS_CODES.FORBIDDEN,
+      "Project admins can only remove members",
+    );
+  }
+
+  const deleteConditions = [
+    eq(projectMembersTable.projectId, projectId),
+    eq(projectMembersTable.userId, targetUserId),
+    ne(projectMembersTable.role, PROJECT_ROLE.OWNER),
+  ];
+
+  if (requesterMembership.role === PROJECT_ROLE.ADMIN) {
+    deleteConditions.push(eq(projectMembersTable.role, PROJECT_ROLE.MEMBER));
+  }
+
+  const [deletedMember] = await db
+    .delete(projectMembersTable)
+    .where(and(...deleteConditions))
+    .returning({
+      id: projectMembersTable.id,
+      projectId: projectMembersTable.projectId,
+      userId: projectMembersTable.userId,
+      role: projectMembersTable.role,
+      createdAt: projectMembersTable.createdAt,
+      updatedAt: projectMembersTable.updatedAt,
+    });
+
+  if (!deletedMember) {
+    throw new ApiError(
+      STATUS_CODES.CONFLICT,
+      "Member role changed or member was already removed",
+    );
+  }
+
+  return deletedMember;
+}
+
+export async function getProjectMembersService(
+  projectId: string,
+  requesterId: string,
+) {
+  const [project] = await db
+    .select({ id: projectsTable.id })
+    .from(projectsTable)
+    .where(eq(projectsTable.id, projectId))
+    .limit(1);
+
+  if (!project) {
+    throw new ApiError(STATUS_CODES.NOT_FOUND, "Project not found");
+  }
+
+  const [requesterMembership] = await db
+    .select({ id: projectMembersTable.id })
+    .from(projectMembersTable)
+    .where(
+      and(
+        eq(projectMembersTable.projectId, projectId),
+        eq(projectMembersTable.userId, requesterId),
+      ),
+    )
+    .limit(1);
+
+  if (!requesterMembership) {
+    throw new ApiError(STATUS_CODES.FORBIDDEN, "You are not a member of this project");
+  }
+
+  return db
+    .select({
+      id: projectMembersTable.id,
+      projectId: projectMembersTable.projectId,
+      role: projectMembersTable.role,
+      createdAt: projectMembersTable.createdAt,
+      user: {
+        id: usersTable.id,
+        username: usersTable.username,
+        email: usersTable.email,
+      },
+    })
+    .from(projectMembersTable)
+    .innerJoin(usersTable, eq(projectMembersTable.userId, usersTable.id))
+    .where(eq(projectMembersTable.projectId, projectId))
+    .orderBy(asc(projectMembersTable.createdAt));
 }
