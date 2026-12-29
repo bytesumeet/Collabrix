@@ -9,9 +9,19 @@ import {
 
 export const projectInvitationRouter = new Hono();
 
-projectInvitationRouter.use("*", authMiddleware);
-
-projectInvitationRouter.get("/project-invitations/me", getMyPendingInvitations);
-projectInvitationRouter.post("/projects/:projectId/invitations", createProjectInvitation);
-projectInvitationRouter.post("/project-invitations/:invitationId/accept", acceptProjectInvitation);
-projectInvitationRouter.post("/project-invitations/:invitationId/reject", rejectProjectInvitation);
+projectInvitationRouter.get("/project-invitations/me", authMiddleware, getMyPendingInvitations);
+projectInvitationRouter.post(
+  "/projects/:projectId/invitations",
+  authMiddleware,
+  createProjectInvitation,
+);
+projectInvitationRouter.post(
+  "/project-invitations/:invitationId/accept",
+  authMiddleware,
+  acceptProjectInvitation,
+);
+projectInvitationRouter.post(
+  "/project-invitations/:invitationId/reject",
+  authMiddleware,
+  rejectProjectInvitation,
+);

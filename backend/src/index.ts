@@ -10,7 +10,7 @@ async function startServer() {
       fetch: app.fetch,
       port: PORT,
     });
-    console.log(`Server is running on http://loaclhost:${PORT}`);
+    console.log(`Server is running on http://localhost:${PORT}`);
   } catch (error: unknown) {
     console.error("Server startup failed:", error);
     process.exit(1);
