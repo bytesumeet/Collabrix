@@ -1,4 +1,4 @@
-import { drizzle } from "drizzle-orm/neon-http";
+import { drizzle } from "drizzle-orm/neon-serverless";
 import { DATABASE_URL } from "../config/env";
 
 export const db = drizzle(DATABASE_URL);

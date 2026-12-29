@@ -1,4 +1,5 @@
 import {
+  RESEND_INVITATION_TEMPLATE_ID,
   RESEND_RESET_PASSWORD_TEMPLATE_ID,
   RESEND_VERIFY_EMAIL_TEMPLATE_ID,
 } from "./config/env";
@@ -30,7 +31,7 @@ export const STATUS_CODES = {
 export const EMAIL_TEMPLATE_ID = {
   VERIFY: RESEND_VERIFY_EMAIL_TEMPLATE_ID,
   RESET_PASSWORD: RESEND_RESET_PASSWORD_TEMPLATE_ID ?? "",
-  INVITATION: "your-resend-invitation-template-id",
+  INVITATION: RESEND_INVITATION_TEMPLATE_ID ?? "",
   WELCOME: "your-resend-welcome-template-id",
 } as const;
 
@@ -46,13 +47,44 @@ export const PROJECT_STATUS_VALUES = [
   PROJECT_STATUS.COMPLETED,
 ] as const;
 
+export const PROJECT_ROLE = {
+  OWNER: "project_owner",
+  ADMIN: "project_admin",
+  MEMBER: "member",
+} as const;
+
+export const PROJECT_ROLE_VALUES = [
+  PROJECT_ROLE.OWNER,
+  PROJECT_ROLE.ADMIN,
+  PROJECT_ROLE.MEMBER,
+] as const;
+
+export const INVITATION_STATUS = {
+  PENDING: "pending",
+  ACCEPTED: "accepted",
+  REJECTED: "rejected",
+  EXPIRED: "expired",
+} as const;
+
+export const INVITATION_STATUS_VALUES = [
+  INVITATION_STATUS.PENDING,
+  INVITATION_STATUS.ACCEPTED,
+  INVITATION_STATUS.REJECTED,
+  INVITATION_STATUS.EXPIRED,
+] as const;
+
 export const ACCESS_TOKEN_TTL_SECONDS = 60 * 60;
 export const REFRESH_TOKEN_TTL_SECONDS = 60 * 60 * 24 * 90;
 export const EMAIL_VERIFICATION_TTL_MS = 15 * 60 * 1000;
 export const FORGOT_PASSWORD_TTL_MS = 15 * 60 * 1000;
+export const PROJECT_INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 export type EmailType = keyof typeof EMAIL_TEMPLATE_ID;
 
 export type StatusCode = (typeof STATUS_CODES)[keyof typeof STATUS_CODES];
 
 export type ProjectStatus = (typeof PROJECT_STATUS_VALUES)[number];
+
+export type ProjectRole = (typeof PROJECT_ROLE_VALUES)[number];
+
+export type InvitationStatus = (typeof INVITATION_STATUS_VALUES)[number];
