@@ -5,6 +5,8 @@ import { userRouter } from "./module/users/user.route";
 import { projectRouter } from "./module/projects/project.route";
 import { projectMemberRouter } from "./module/projectMembers/projectMember.route";
 import { projectInvitationRouter } from "./module/project-invitation/projectInvitation.route";
+import { myTasksRouter, taskRouter } from "./module/tasks/task.route";
+import { dashboardRouter } from "./module/dashboard/dashboard.route";
 import { ApiError } from "./utils/apiError.util";
 import { ApiResponse } from "./utils/apiResponse.util";
 import { STATUS_CODES } from "./constants";
@@ -65,5 +67,8 @@ app.get("/api/v1/health", (c) => {
 app.route("/api/v1/users", userRouter);
 app.route("/api/v1/projects", projectRouter);
 app.route("/api/v1/projects", projectMemberRouter);
+app.route("/api/v1/projects", taskRouter);
+app.route("/api/v1/tasks", myTasksRouter);
+app.route("/api/v1/dashboard", dashboardRouter);
 app.route("/api/v1", projectInvitationRouter);
 export default app;
