@@ -1,0 +1,424 @@
+import { and, desc, eq } from "drizzle-orm";
+import { db } from "../../db";
+import { projectsTable } from "../../db/schema/project.schema";
+import { projectMembersTable } from "../../db/schema/projectMember.schema";
+import { tasksTable } from "../../db/schema/task.schema";
+import {
+  PROJECT_ROLE,
+  STATUS_CODES,
+  TASK_PRIORITY,
+  TASK_STATUS,
+  type TaskPriority,
+  type TaskStatus,
+} from "../../constants";
+import { ApiError } from "../../utils/apiError.util";
+
+export interface CreateTaskServiceInput {
+  projectId: string;
+  requesterId: string;
+  title: string;
+  description?: string | null;
+  priority?: TaskPriority;
+  assignedTo?: string | null;
+  dueDate?: Date | null;
+}
+
+export async function createTaskService({
+  projectId,
+  requesterId,
+  title,
+  description,
+  priority,
+  assignedTo,
+  dueDate,
+}: CreateTaskServiceInput) {
+  const [project] = await db
+    .select({ id: projectsTable.id })
+    .from(projectsTable)
+    .where(eq(projectsTable.id, projectId))
+    .limit(1);
+
+  if (!project) {
+    throw new ApiError(STATUS_CODES.NOT_FOUND, "Project not found");
+  }
+
+  const [requesterMembership] = await db
+    .select({ role: projectMembersTable.role })
+    .from(projectMembersTable)
+    .where(
+      and(
+        eq(projectMembersTable.projectId, projectId),
+        eq(projectMembersTable.userId, requesterId),
+      ),
+    )
+    .limit(1);
+
+  if (!requesterMembership) {
+    throw new ApiError(STATUS_CODES.FORBIDDEN, "You are not a member of this project");
+  }
+
+  if (
+    requesterMembership.role !== PROJECT_ROLE.OWNER &&
+    requesterMembership.role !== PROJECT_ROLE.ADMIN
+  ) {
+    throw new ApiError(STATUS_CODES.FORBIDDEN, "Only project owners and admins can create tasks");
+  }
+
+  if (assignedTo) {
+    const [assigneeMembership] = await db
+      .select({ id: projectMembersTable.id })
+      .from(projectMembersTable)
+      .where(
+        and(
+          eq(projectMembersTable.projectId, projectId),
+          eq(projectMembersTable.userId, assignedTo),
+        ),
+      )
+      .limit(1);
+
+    if (!assigneeMembership) {
+      throw new ApiError(
+        STATUS_CODES.BAD_REQUEST,
+        "Assigned user must be a member of this project",
+      );
+    }
+  }
+
+  const [task] = await db
+    .insert(tasksTable)
+    .values({
+      projectId,
+      title,
+      description: description ?? null,
+      status: TASK_STATUS.TODO,
+      priority: priority ?? TASK_PRIORITY.MEDIUM,
+      assignedTo: assignedTo ?? null,
+      createdBy: requesterId,
+      dueDate: dueDate ?? null,
+    })
+    .returning({
+      id: tasksTable.id,
+      projectId: tasksTable.projectId,
+      title: tasksTable.title,
+      description: tasksTable.description,
+      status: tasksTable.status,
+      priority: tasksTable.priority,
+      assignedTo: tasksTable.assignedTo,
+      createdBy: tasksTable.createdBy,
+      dueDate: tasksTable.dueDate,
+      createdAt: tasksTable.createdAt,
+      updatedAt: tasksTable.updatedAt,
+    });
+
+  return task;
+}
+
+export async function getProjectTasksService(projectId: string, requesterId: string) {
+  const [project] = await db
+    .select({ id: projectsTable.id })
+    .from(projectsTable)
+    .where(eq(projectsTable.id, projectId))
+    .limit(1);
+
+  if (!project) {
+    throw new ApiError(STATUS_CODES.NOT_FOUND, "Project not found");
+  }
+
+  const [requesterMembership] = await db
+    .select({ id: projectMembersTable.id })
+    .from(projectMembersTable)
+    .where(
+      and(
+        eq(projectMembersTable.projectId, projectId),
+        eq(projectMembersTable.userId, requesterId),
+      ),
+    )
+    .limit(1);
+
+  if (!requesterMembership) {
+    throw new ApiError(STATUS_CODES.FORBIDDEN, "You are not a member of this project");
+  }
+
+  return db
+    .select({
+      id: tasksTable.id,
+      projectId: tasksTable.projectId,
+      title: tasksTable.title,
+      description: tasksTable.description,
+      status: tasksTable.status,
+      priority: tasksTable.priority,
+      assignedTo: tasksTable.assignedTo,
+      createdBy: tasksTable.createdBy,
+      dueDate: tasksTable.dueDate,
+      createdAt: tasksTable.createdAt,
+      updatedAt: tasksTable.updatedAt,
+    })
+    .from(tasksTable)
+    .where(eq(tasksTable.projectId, projectId))
+    .orderBy(desc(tasksTable.createdAt));
+}
+
+export async function getTaskByIdService(taskId: string, requesterId: string, projectId?: string) {
+  const [task] = await db
+    .select({
+      id: tasksTable.id,
+      projectId: tasksTable.projectId,
+      title: tasksTable.title,
+      description: tasksTable.description,
+      status: tasksTable.status,
+      priority: tasksTable.priority,
+      assignedTo: tasksTable.assignedTo,
+      createdBy: tasksTable.createdBy,
+      dueDate: tasksTable.dueDate,
+      createdAt: tasksTable.createdAt,
+      updatedAt: tasksTable.updatedAt,
+    })
+    .from(tasksTable)
+    .where(
+      projectId
+        ? and(eq(tasksTable.id, taskId), eq(tasksTable.projectId, projectId))
+        : eq(tasksTable.id, taskId),
+    )
+    .limit(1);
+
+  if (!task) {
+    throw new ApiError(STATUS_CODES.NOT_FOUND, "Task not found");
+  }
+
+  const [requesterMembership] = await db
+    .select({ id: projectMembersTable.id })
+    .from(projectMembersTable)
+    .where(
+      and(
+        eq(projectMembersTable.projectId, task.projectId),
+        eq(projectMembersTable.userId, requesterId),
+      ),
+    )
+    .limit(1);
+
+  if (!requesterMembership) {
+    throw new ApiError(STATUS_CODES.FORBIDDEN, "You are not a member of this project");
+  }
+
+  return task;
+}
+
+export interface UpdateTaskServiceInput {
+  taskId: string;
+  requesterId: string;
+  projectId?: string;
+  title?: string;
+  description?: string | null;
+  status?: TaskStatus;
+  priority?: TaskPriority;
+  assignedTo?: string | null;
+  dueDate?: Date | null;
+}
+
+export async function updateTaskService({
+  taskId,
+  requesterId,
+  projectId,
+  title,
+  description,
+  status,
+  priority,
+  assignedTo,
+  dueDate,
+}: UpdateTaskServiceInput) {
+  const updateData: {
+    title?: string;
+    description?: string | null;
+    status?: TaskStatus;
+    priority?: TaskPriority;
+    assignedTo?: string | null;
+    dueDate?: Date | null;
+  } = {};
+
+  if (title !== undefined) updateData.title = title;
+  if (description !== undefined) updateData.description = description;
+  if (status !== undefined) updateData.status = status;
+  if (priority !== undefined) updateData.priority = priority;
+  if (assignedTo !== undefined) updateData.assignedTo = assignedTo;
+  if (dueDate !== undefined) updateData.dueDate = dueDate;
+
+  if (Object.keys(updateData).length === 0) {
+    throw new ApiError(STATUS_CODES.BAD_REQUEST, "At least one field must be provided");
+  }
+
+  const [task] = await db
+    .select({
+      id: tasksTable.id,
+      projectId: tasksTable.projectId,
+    })
+    .from(tasksTable)
+    .where(
+      projectId
+        ? and(eq(tasksTable.id, taskId), eq(tasksTable.projectId, projectId))
+        : eq(tasksTable.id, taskId),
+    )
+    .limit(1);
+
+  if (!task) {
+    throw new ApiError(STATUS_CODES.NOT_FOUND, "Task not found");
+  }
+
+  const [requesterMembership] = await db
+    .select({ role: projectMembersTable.role })
+    .from(projectMembersTable)
+    .where(
+      and(
+        eq(projectMembersTable.projectId, task.projectId),
+        eq(projectMembersTable.userId, requesterId),
+      ),
+    )
+    .limit(1);
+
+  if (!requesterMembership) {
+    throw new ApiError(STATUS_CODES.FORBIDDEN, "You are not a member of this project");
+  }
+
+  if (
+    requesterMembership.role !== PROJECT_ROLE.OWNER &&
+    requesterMembership.role !== PROJECT_ROLE.ADMIN
+  ) {
+    throw new ApiError(STATUS_CODES.FORBIDDEN, "Only project owners and admins can update tasks");
+  }
+
+  if (assignedTo !== undefined && assignedTo !== null) {
+    const [assigneeMembership] = await db
+      .select({ id: projectMembersTable.id })
+      .from(projectMembersTable)
+      .where(
+        and(
+          eq(projectMembersTable.projectId, task.projectId),
+          eq(projectMembersTable.userId, assignedTo),
+        ),
+      )
+      .limit(1);
+
+    if (!assigneeMembership) {
+      throw new ApiError(
+        STATUS_CODES.BAD_REQUEST,
+        "Assigned user must be a member of this project",
+      );
+    }
+  }
+
+  const [updatedTask] = await db
+    .update(tasksTable)
+    .set({
+      ...updateData,
+      updatedAt: new Date(),
+    })
+    .where(eq(tasksTable.id, task.id))
+    .returning({
+      id: tasksTable.id,
+      projectId: tasksTable.projectId,
+      title: tasksTable.title,
+      description: tasksTable.description,
+      status: tasksTable.status,
+      priority: tasksTable.priority,
+      assignedTo: tasksTable.assignedTo,
+      createdBy: tasksTable.createdBy,
+      dueDate: tasksTable.dueDate,
+      createdAt: tasksTable.createdAt,
+      updatedAt: tasksTable.updatedAt,
+    });
+
+  return updatedTask;
+}
+
+export async function deleteTaskService(
+  taskId: string,
+  requesterId: string,
+  projectId?: string,
+) {
+  const [task] = await db
+    .select({
+      id: tasksTable.id,
+      projectId: tasksTable.projectId,
+    })
+    .from(tasksTable)
+    .where(
+      projectId
+        ? and(eq(tasksTable.id, taskId), eq(tasksTable.projectId, projectId))
+        : eq(tasksTable.id, taskId),
+    )
+    .limit(1);
+
+  if (!task) {
+    throw new ApiError(STATUS_CODES.NOT_FOUND, "Task not found");
+  }
+
+  const [requesterMembership] = await db
+    .select({ role: projectMembersTable.role })
+    .from(projectMembersTable)
+    .where(
+      and(
+        eq(projectMembersTable.projectId, task.projectId),
+        eq(projectMembersTable.userId, requesterId),
+      ),
+    )
+    .limit(1);
+
+  if (!requesterMembership) {
+    throw new ApiError(STATUS_CODES.FORBIDDEN, "You are not a member of this project");
+  }
+
+  if (
+    requesterMembership.role !== PROJECT_ROLE.OWNER &&
+    requesterMembership.role !== PROJECT_ROLE.ADMIN
+  ) {
+    throw new ApiError(
+      STATUS_CODES.FORBIDDEN,
+      "Only project owners and admins can delete tasks",
+    );
+  }
+
+  const [deletedTask] = await db
+    .delete(tasksTable)
+    .where(eq(tasksTable.id, task.id))
+    .returning({
+      id: tasksTable.id,
+      projectId: tasksTable.projectId,
+      title: tasksTable.title,
+      description: tasksTable.description,
+      status: tasksTable.status,
+      priority: tasksTable.priority,
+      assignedTo: tasksTable.assignedTo,
+      createdBy: tasksTable.createdBy,
+      dueDate: tasksTable.dueDate,
+      createdAt: tasksTable.createdAt,
+      updatedAt: tasksTable.updatedAt,
+    });
+
+  return deletedTask;
+}
+
+export async function getMyAssignedTasksService(requesterId: string) {
+  return db
+    .select({
+      id: tasksTable.id,
+      projectId: tasksTable.projectId,
+      title: tasksTable.title,
+      description: tasksTable.description,
+      status: tasksTable.status,
+      priority: tasksTable.priority,
+      assignedTo: tasksTable.assignedTo,
+      createdBy: tasksTable.createdBy,
+      dueDate: tasksTable.dueDate,
+      createdAt: tasksTable.createdAt,
+      updatedAt: tasksTable.updatedAt,
+    })
+    .from(tasksTable)
+    .innerJoin(
+      projectMembersTable,
+      and(
+        eq(projectMembersTable.projectId, tasksTable.projectId),
+        eq(projectMembersTable.userId, requesterId),
+      ),
+    )
+    .where(eq(tasksTable.assignedTo, requesterId))
+    .orderBy(desc(tasksTable.createdAt));
+}

@@ -73,6 +73,30 @@ export const INVITATION_STATUS_VALUES = [
   INVITATION_STATUS.EXPIRED,
 ] as const;
 
+export const TASK_STATUS = {
+  TODO: "todo",
+  IN_PROGRESS: "in_progress",
+  COMPLETED: "completed",
+} as const;
+
+export const TASK_STATUS_VALUES = [
+  TASK_STATUS.TODO,
+  TASK_STATUS.IN_PROGRESS,
+  TASK_STATUS.COMPLETED,
+] as const;
+
+export const TASK_PRIORITY = {
+  LOW: "low",
+  MEDIUM: "medium",
+  HIGH: "high",
+} as const;
+
+export const TASK_PRIORITY_VALUES = [
+  TASK_PRIORITY.LOW,
+  TASK_PRIORITY.MEDIUM,
+  TASK_PRIORITY.HIGH,
+] as const;
+
 export const ACCESS_TOKEN_TTL_SECONDS = 60 * 60;
 export const REFRESH_TOKEN_TTL_SECONDS = 60 * 60 * 24 * 90;
 export const EMAIL_VERIFICATION_TTL_MS = 15 * 60 * 1000;
@@ -88,3 +112,7 @@ export type ProjectStatus = (typeof PROJECT_STATUS_VALUES)[number];
 export type ProjectRole = (typeof PROJECT_ROLE_VALUES)[number];
 
 export type InvitationStatus = (typeof INVITATION_STATUS_VALUES)[number];
+
+export type TaskStatus = (typeof TASK_STATUS_VALUES)[number];
+
+export type TaskPriority = (typeof TASK_PRIORITY_VALUES)[number];
