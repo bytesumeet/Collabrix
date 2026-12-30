@@ -10,6 +10,8 @@ import {
   RiArrowLeftLine,
   RiCheckboxCircleLine,
   RiCloseLine,
+  RiLayoutColumnLine,
+  RiListCheck,
   RiLockLine,
   RiRefreshLine,
   RiSearchLine,
@@ -22,17 +24,28 @@ import { ProjectHeader } from "@/components/projects/project-header";
 import { ProjectNavigation } from "@/components/projects/project-navigation";
 import { CreateTaskDialog } from "@/components/projects/tasks/create-task-dialog";
 import { TaskEmptyState } from "@/components/projects/tasks/task-empty-state";
+import { TaskKanbanBoard } from "@/components/projects/tasks/task-kanban-board";
 import { TaskList } from "@/components/projects/tasks/task-list";
 import { TaskSkeleton } from "@/components/projects/tasks/task-skeleton";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useCurrentUser } from "@/hooks/use-auth";
 import { useProjectDetails, useProjectTasks } from "@/hooks/use-projects";
+import { useUpdateTaskStatus } from "@/hooks/use-tasks";
 import { ApiClientError } from "@/lib/api-client";
 import type { TaskPriority, TaskStatus } from "@/types/dashboard";
 import { cn } from "@/lib/utils";
 
 type StatusFilter = "all" | TaskStatus;
 type PriorityFilter = "all" | TaskPriority;
+type AssigneeFilter = "all" | "unassigned" | string;
+type TaskViewMode = "list" | "board";
+type SortOption = "default" | "priority_desc" | "due_date_asc";
+
+const PRIORITY_RANK: Record<TaskPriority, number> = {
+  high: 3,
+  medium: 2,
+  low: 1,
+};
 
 const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
   { value: "all", label: "All" },
@@ -50,13 +63,24 @@ export function ProjectTasksPage() {
   const { data: currentUser } = useCurrentUser();
   const projectQuery = useProjectDetails(projectId);
   const tasksQuery = useProjectTasks(projectId, projectQuery.isSuccess);
+  const updateStatusMutation = useUpdateTaskStatus(projectId ?? "");
 
+  const [viewMode, setViewMode] = React.useState<TaskViewMode>("list");
   const [searchQuery, setSearchQuery] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState<StatusFilter>("all");
   const [priorityFilter, setPriorityFilter] =
     React.useState<PriorityFilter>("all");
+  const [assigneeFilter, setAssigneeFilter] =
+    React.useState<AssigneeFilter>("all");
+  const [sortBy, setSortBy] = React.useState<SortOption>("default");
   const [createOpen, setCreateOpen] = React.useState(false);
-  const [statusNotice, setStatusNotice] = React.useState<string | null>(null);
+  const [updatingTaskId, setUpdatingTaskId] = React.useState<string | null>(
+    null
+  );
+  const [statusNotice, setStatusNotice] = React.useState<{
+    tone: "success" | "error";
+    text: string;
+  } | null>(null);
 
   React.useEffect(() => {
     const err = projectQuery.error ?? tasksQuery.error;
@@ -69,18 +93,51 @@ export function ProjectTasksPage() {
     const tasks = tasksQuery.data ?? [];
     const normalized = searchQuery.trim().toLowerCase();
 
-    return tasks.filter((task) => {
+    const filtered = tasks.filter((task) => {
       const matchesStatus =
         statusFilter === "all" || task.status === statusFilter;
       const matchesPriority =
         priorityFilter === "all" || task.priority === priorityFilter;
+      const matchesAssignee =
+        assigneeFilter === "all" ||
+        (assigneeFilter === "unassigned"
+          ? !task.assignedTo
+          : task.assignedTo === assigneeFilter);
       const matchesSearch =
         !normalized ||
         task.title.toLowerCase().includes(normalized) ||
         (task.description?.toLowerCase().includes(normalized) ?? false);
-      return matchesStatus && matchesPriority && matchesSearch;
+      return (
+        matchesStatus && matchesPriority && matchesAssignee && matchesSearch
+      );
     });
-  }, [tasksQuery.data, searchQuery, statusFilter, priorityFilter]);
+
+    if (sortBy === "default") {
+      return filtered;
+    }
+
+    const sorted = [...filtered];
+    if (sortBy === "priority_desc") {
+      sorted.sort(
+        (a, b) => PRIORITY_RANK[b.priority] - PRIORITY_RANK[a.priority]
+      );
+    } else if (sortBy === "due_date_asc") {
+      sorted.sort((a, b) => {
+        if (!a.dueDate && !b.dueDate) return 0;
+        if (!a.dueDate) return 1;
+        if (!b.dueDate) return -1;
+        return new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime();
+      });
+    }
+    return sorted;
+  }, [
+    tasksQuery.data,
+    searchQuery,
+    statusFilter,
+    priorityFilter,
+    assigneeFilter,
+    sortBy,
+  ]);
 
   if (projectQuery.isPending) {
     return (
@@ -187,17 +244,36 @@ export function ProjectTasksPage() {
   const hasFilters =
     searchQuery.trim().length > 0 ||
     statusFilter !== "all" ||
-    priorityFilter !== "all";
+    priorityFilter !== "all" ||
+    assigneeFilter !== "all";
   const totalTasks = tasksQuery.data?.length ?? 0;
+
+  const handleKanbanStatusChange = async (
+    taskId: string,
+    nextStatus: TaskStatus
+  ) => {
+    setUpdatingTaskId(taskId);
+    setStatusNotice(null);
+    try {
+      await updateStatusMutation.mutateAsync({ taskId, status: nextStatus });
+    } catch (error) {
+      setStatusNotice({
+        tone: "error",
+        text:
+          error instanceof ApiClientError
+            ? error.message
+            : "Failed to update task status. Changes were reverted.",
+      });
+    } finally {
+      setUpdatingTaskId(null);
+    }
+  };
 
   return (
     <div className="space-y-6">
       <ProjectHeader
         project={project}
         currentUserRole={currentUserRole}
-        onInviteClick={() =>
-          router.push(`/projects/${project.id}/invitations`)
-        }
       />
 
       <ProjectNavigation projectId={project.id} activeTab="tasks" />
@@ -223,24 +299,61 @@ export function ProjectTasksPage() {
             </p>
           </div>
 
-          {canCreate && (
-            <motion.div
-              whileHover={{ y: -1 }}
-              whileTap={{ scale: 0.98 }}
-              transition={SPRING_SNAPPY}
-              className="shrink-0"
+          <div className="flex items-center gap-2 self-start sm:self-auto">
+            <div
+              role="group"
+              aria-label="Task view mode"
+              className="inline-flex rounded-lg border border-border bg-card p-1"
             >
-              <Button
+              <button
                 type="button"
-                size="default"
-                onClick={() => setCreateOpen(true)}
-                className="h-9 gap-2 px-3.5 text-xs font-medium shadow-xs"
+                onClick={() => setViewMode("list")}
+                aria-pressed={viewMode === "list"}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                  viewMode === "list"
+                    ? "bg-muted text-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
               >
-                <RiAddLine className="size-4" aria-hidden="true" />
-                <span>Create Task</span>
-              </Button>
-            </motion.div>
-          )}
+                <RiListCheck className="size-3.5" aria-hidden="true" />
+                <span>List</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("board")}
+                aria-pressed={viewMode === "board"}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                  viewMode === "board"
+                    ? "bg-muted text-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <RiLayoutColumnLine className="size-3.5" aria-hidden="true" />
+                <span>Board</span>
+              </button>
+            </div>
+
+            {canCreate && (
+              <motion.div
+                whileHover={{ y: -1 }}
+                whileTap={{ scale: 0.98 }}
+                transition={SPRING_SNAPPY}
+                className="shrink-0"
+              >
+                <Button
+                  type="button"
+                  size="default"
+                  onClick={() => setCreateOpen(true)}
+                  className="h-9 gap-2 px-3.5 text-xs font-medium shadow-xs"
+                >
+                  <RiAddLine className="size-4" aria-hidden="true" />
+                  <span>Create Task</span>
+                </Button>
+              </motion.div>
+            )}
+          </div>
         </div>
 
         <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
@@ -294,6 +407,32 @@ export function ProjectTasksPage() {
               <option value="medium">Medium Priority</option>
               <option value="low">Low Priority</option>
             </select>
+
+            <select
+              aria-label="Filter by assignee"
+              value={assigneeFilter}
+              onChange={(e) => setAssigneeFilter(e.target.value)}
+              className="h-8 rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+            >
+              <option value="all">All Assignees</option>
+              <option value="unassigned">Unassigned</option>
+              {project.members.map((member) => (
+                <option key={member.userId} value={member.userId}>
+                  @{member.username}
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Sort tasks"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as SortOption)}
+              className="h-8 rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+            >
+              <option value="default">Sort: Default</option>
+              <option value="priority_desc">Sort: Priority (High → Low)</option>
+              <option value="due_date_asc">Sort: Due Date (Soonest)</option>
+            </select>
           </div>
         </div>
       </div>
@@ -301,19 +440,31 @@ export function ProjectTasksPage() {
       <AnimatePresence>
         {statusNotice && (
           <motion.div
-            role="status"
+            role={statusNotice.tone === "error" ? "alert" : "status"}
             initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
-            className="flex items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/10 px-4 py-3 text-xs text-foreground"
+            className={cn(
+              "flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs",
+              statusNotice.tone === "success"
+                ? "border-primary/30 bg-primary/10 text-foreground"
+                : "border-destructive/30 bg-destructive/10 text-destructive"
+            )}
           >
             <div className="flex items-center gap-2">
-              <RiCheckboxCircleLine
-                className="size-4 shrink-0 text-primary"
-                aria-hidden="true"
-              />
-              <span>{statusNotice}</span>
+              {statusNotice.tone === "success" ? (
+                <RiCheckboxCircleLine
+                  className="size-4 shrink-0 text-primary"
+                  aria-hidden="true"
+                />
+              ) : (
+                <RiAlertLine
+                  className="size-4 shrink-0"
+                  aria-hidden="true"
+                />
+              )}
+              <span>{statusNotice.text}</span>
             </div>
             <button
               type="button"
@@ -364,10 +515,21 @@ export function ProjectTasksPage() {
             setSearchQuery("");
             setStatusFilter("all");
             setPriorityFilter("all");
+            setAssigneeFilter("all");
           }}
         />
       ) : !tasksQuery.isError ? (
-        <TaskList tasks={filteredTasks} members={project.members} />
+        viewMode === "board" ? (
+          <TaskKanbanBoard
+            tasks={filteredTasks}
+            members={project.members}
+            canEdit={canCreate}
+            updatingTaskId={updatingTaskId}
+            onStatusChange={(id, next) => void handleKanbanStatusChange(id, next)}
+          />
+        ) : (
+          <TaskList tasks={filteredTasks} members={project.members} />
+        )
       ) : null}
 
       {canCreate && (
@@ -378,7 +540,10 @@ export function ProjectTasksPage() {
           open={createOpen}
           onOpenChange={setCreateOpen}
           onCreated={(title) =>
-            setStatusNotice(`Task "${title}" created successfully.`)
+            setStatusNotice({
+              tone: "success",
+              text: `Task "${title}" created successfully.`,
+            })
           }
         />
       )}
