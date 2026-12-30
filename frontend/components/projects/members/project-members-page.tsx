@@ -17,6 +17,7 @@ import { EASE_OUT_EXPO } from "@/components/landing/motion-primitives";
 import { ProjectHeader } from "@/components/projects/project-header";
 import { ProjectNavigation } from "@/components/projects/project-navigation";
 import { PROJECT_ROLE_LABELS } from "@/components/projects/project-card";
+import { InviteMemberDialog } from "@/components/projects/invitations/invite-member-dialog";
 import { ChangeMemberRoleDialog } from "@/components/projects/members/change-member-role-dialog";
 import { MembersEmptyState } from "@/components/projects/members/members-empty-state";
 import { MembersTableSkeleton } from "@/components/projects/members/members-table-skeleton";
@@ -49,6 +50,7 @@ export function ProjectMembersPage() {
     React.useState<ProjectMemberDetail | null>(null);
   const [removeTarget, setRemoveTarget] =
     React.useState<ProjectMemberDetail | null>(null);
+  const [inviteOpen, setInviteOpen] = React.useState(false);
   const [statusNotice, setStatusNotice] = React.useState<string | null>(null);
 
   React.useEffect(() => {
@@ -189,6 +191,7 @@ export function ProjectMembersPage() {
       <ProjectHeader
         project={project}
         currentUserRole={currentUserRole}
+        onInviteClick={() => setInviteOpen(true)}
       />
 
       <ProjectNavigation projectId={project.id} activeTab="members" />
@@ -201,6 +204,7 @@ export function ProjectMembersPage() {
         onSearchChange={setSearchQuery}
         roleFilter={roleFilter}
         onRoleFilterChange={setRoleFilter}
+        onInviteClick={() => setInviteOpen(true)}
       />
 
       <AnimatePresence>
@@ -302,6 +306,14 @@ export function ProjectMembersPage() {
         onRemoved={(username) =>
           setStatusNotice(`Removed @${username} from the project.`)
         }
+      />
+
+      <InviteMemberDialog
+        projectId={project.id}
+        projectTitle={project.title}
+        open={inviteOpen}
+        onOpenChange={setInviteOpen}
+        onInvited={(email) => setStatusNotice(`Invitation sent to ${email}.`)}
       />
     </div>
   );

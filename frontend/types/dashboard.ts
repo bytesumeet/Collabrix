@@ -76,6 +76,50 @@ export interface ProjectTaskItem {
   updatedAt: string;
 }
 
+export type InvitationStatus =
+  | "pending"
+  | "accepted"
+  | "rejected"
+  | "expired";
+
+export interface ProjectInvitationRecord {
+  id: string;
+  projectId: string;
+  invitedBy: string;
+  invitedUserId: string;
+  status: InvitationStatus;
+  expiresAt: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MyPendingInvitationItem {
+  id: string;
+  status: InvitationStatus;
+  createdAt: string;
+  expiresAt: string;
+  project: {
+    id: string;
+    title: string;
+  };
+  invitedBy: {
+    id: string;
+    username: string;
+  };
+}
+
+export interface AcceptInvitationResponse {
+  invitation: ProjectInvitationRecord;
+  member: {
+    id: string;
+    projectId: string;
+    userId: string;
+    role: ProjectRole;
+    createdAt: string;
+    updatedAt: string;
+  };
+}
+
 export interface DashboardTaskItem {
   id: string;
   title: string;

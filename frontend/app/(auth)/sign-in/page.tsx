@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import {
@@ -18,8 +18,14 @@ import { useResendVerificationEmail, useSignIn } from "@/hooks/use-auth";
 import { ApiClientError } from "@/lib/api-client";
 import { signInSchema, type SignInInput } from "@/schemas/auth.schema";
 
-export default function SignInPage() {
+function SignInFormContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const rawNext = searchParams.get("next");
+  const nextPath =
+    rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//")
+      ? rawNext
+      : "/";
   const signInMutation = useSignIn();
   const resendMutation = useResendVerificationEmail();
   const [serverError, setServerError] = React.useState<string | null>(null);
@@ -45,7 +51,7 @@ export default function SignInPage() {
 
     try {
       await signInMutation.mutateAsync(values);
-      router.push("/");
+      router.push(nextPath);
       router.refresh();
     } catch (error) {
       if (error instanceof ApiClientError) {
@@ -190,5 +196,13 @@ export default function SignInPage() {
         </Button>
       </form>
     </AuthShell>
+  );
+}
+
+export default function SignInPage() {
+  return (
+    <React.Suspense fallback={null}>
+      <SignInFormContent />
+    </React.Suspense>
   );
 }
