@@ -65,8 +65,33 @@ export const resetPasswordFormSchema = z
     path: ["confirmPassword"],
   });
 
+export const updateProfileSchema = z.object({
+  username: usernameSchema,
+});
+
+export const changePasswordFormSchema = z
+  .object({
+    previousPassword: z
+      .string({ error: "Current password is required" })
+      .min(1, "Current password is required"),
+    newPassword: passwordSchema,
+    confirmNewPassword: z
+      .string({ error: "Please confirm your new password" })
+      .min(1, "Please confirm your new password"),
+  })
+  .refine((data) => data.newPassword === data.confirmNewPassword, {
+    message: "New passwords do not match",
+    path: ["confirmNewPassword"],
+  })
+  .refine((data) => data.previousPassword !== data.newPassword, {
+    message: "New password must be different from current password",
+    path: ["newPassword"],
+  });
+
 export type SignUpInput = z.infer<typeof signUpSchema>;
 export type SignInInput = z.infer<typeof signInSchema>;
 export type ResendVerificationInput = z.infer<typeof resendVerificationSchema>;
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 export type ResetPasswordFormInput = z.infer<typeof resetPasswordFormSchema>;
+export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
+export type ChangePasswordFormInput = z.infer<typeof changePasswordFormSchema>;

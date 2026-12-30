@@ -19,6 +19,7 @@ import {
   resendVerificationEmailSchema,
   resetPasswordParamSchema,
   resetPasswordSchema,
+  updateProfileSchema,
   verifyEmailParamSchema,
 } from "./user.validation";
 import {
@@ -30,6 +31,7 @@ import {
   registerUserService,
   resendVerificationEmailService,
   resetPasswordService,
+  updateUserProfileService,
   verifyEmailService,
 } from "./user.service";
 
@@ -87,6 +89,21 @@ export const currentUser = async (c: Context<AppEnv>) => {
   const user = c.get("user");
   return c.json(
     new ApiResponse(STATUS_CODES.OK, "User fetched successfully", user),
+    STATUS_CODES.OK,
+  );
+};
+
+export const updateProfile = async (c: Context<AppEnv>) => {
+  const user = c.get("user");
+  const payload = await parseValidatedBody(c, updateProfileSchema);
+  const updatedUser = await updateUserProfileService(user.id, payload);
+
+  return c.json(
+    new ApiResponse(
+      STATUS_CODES.OK,
+      "Profile updated successfully",
+      updatedUser,
+    ),
     STATUS_CODES.OK,
   );
 };

@@ -9,6 +9,7 @@ import {
   registerUser,
   resendVerificationEmail,
   resetPassword,
+  updateProfile,
   verifyEmail,
 } from "./user.controller";
 import { authMiddleware } from "../../middleware/auth.middleware";
@@ -26,3 +27,4 @@ userRouter.post("/reset-password/:token", resetPassword);
 // Protected routes
 userRouter.post("/change-password", authMiddleware, changePassword);
 userRouter.get("/me", authMiddleware, currentUser);
+userRouter.patch("/me", authMiddleware, updateProfile);

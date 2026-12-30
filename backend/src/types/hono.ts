@@ -3,6 +3,7 @@ export type AuthUser = {
   username: string;
   email: string;
   isEmailVerified: boolean;
+  createdAt?: Date;
 };
 
 export type AppEnv = {

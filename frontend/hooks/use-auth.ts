@@ -9,6 +9,7 @@ import type {
   ResendVerificationInput,
   SignInInput,
   SignUpInput,
+  UpdateProfileInput,
 } from "@/schemas/auth.schema";
 
 export const AUTH_QUERY_KEY = ["auth", "me"] as const;
@@ -96,5 +97,27 @@ export function useResetPassword() {
   return useMutation({
     mutationFn: ({ token, password }: { token: string; password: string }) =>
       authService.resetPassword(token, password),
+  });
+}
+
+export function useUpdateProfile() {
+  const queryClient = useQueryClient();
+  const setUser = useAuthStore((state) => state.setUser);
+
+  return useMutation({
+    mutationFn: (payload: UpdateProfileInput) =>
+      authService.updateProfile(payload),
+    onSuccess: async (response) => {
+      setUser(response.data);
+      queryClient.setQueryData(AUTH_QUERY_KEY, response.data);
+      await queryClient.invalidateQueries({ queryKey: ["projects"] });
+    },
+  });
+}
+
+export function useChangePassword() {
+  return useMutation({
+    mutationFn: (payload: { previousPassword: string; newPassword: string }) =>
+      authService.changePassword(payload),
   });
 }

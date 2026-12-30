@@ -58,6 +58,7 @@ export const authMiddleware = async (c: Context<AppEnv>, next: Next) => {
       username: usersTable.username,
       email: usersTable.email,
       isEmailVerified: usersTable.isEmailVerified,
+      createdAt: usersTable.createdAt,
     })
     .from(usersTable)
     .where(eq(usersTable.id, userId))

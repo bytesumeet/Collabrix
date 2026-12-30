@@ -4,6 +4,7 @@ import type {
   ResendVerificationInput,
   SignInInput,
   SignUpInput,
+  UpdateProfileInput,
 } from "@/schemas/auth.schema";
 import type { AuthUser } from "@/types/auth";
 
@@ -28,6 +29,21 @@ export const authService = {
   getCurrentUser: () =>
     apiRequest<AuthUser>("/api/v1/users/me", {
       method: "GET",
+    }),
+
+  updateProfile: (payload: UpdateProfileInput) =>
+    apiRequest<AuthUser>("/api/v1/users/me", {
+      method: "PATCH",
+      body: payload,
+    }),
+
+  changePassword: (payload: {
+    previousPassword: string;
+    newPassword: string;
+  }) =>
+    apiRequest<null>("/api/v1/users/change-password", {
+      method: "POST",
+      body: payload,
     }),
 
   verifyEmail: (token: string) =>

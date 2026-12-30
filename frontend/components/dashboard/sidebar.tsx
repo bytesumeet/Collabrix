@@ -23,7 +23,7 @@ export const DASHBOARD_NAV_ITEMS = [
   { label: "My Projects", href: "/projects", icon: RiFolder3Line },
   { label: "My Tasks", href: "/my-tasks", icon: RiTaskLine },
   { label: "Team Members", href: "/dashboard#team", icon: RiTeamLine },
-  { label: "Settings", href: "/dashboard#settings", icon: RiSettings3Line },
+  { label: "Settings", href: "/settings", icon: RiSettings3Line },
 ] as const;
 
 interface DashboardSidebarProps {

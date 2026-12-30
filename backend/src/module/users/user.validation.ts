@@ -18,18 +18,24 @@ const passwordSchema = z
     "Password must include uppercase, lowercase, number, and special character with no spaces",
   );
 
+const usernameSchema = z
+  .string({ error: "Username is required" })
+  .trim()
+  .min(3, "Username must be at least 3 characters")
+  .max(50, "Username must be at most 50 characters")
+  .regex(
+    /^(?!.*\.\.)(?!.*\.$)(?!\d+$)[a-zA-Z0-9_][a-zA-Z0-9._]{2,49}$/,
+    "Username can only contain letters, numbers, underscores, and single dots (not at the start or end, and not all digits)",
+  );
+
 export const registerUserSchema = z.object({
-  username: z
-    .string({ error: "Username is required" })
-    .trim()
-    .min(3, "Username must be at least 3 characters")
-    .max(50, "Username must be at most 50 characters")
-    .regex(
-      /^(?!.*\.\.)(?!.*\.$)(?!\d+$)[a-zA-Z0-9_][a-zA-Z0-9._]{2,49}$/,
-      "Username can only contain letters, numbers, underscores, and single dots (not at the start or end, and not all digits)",
-    ),
+  username: usernameSchema,
   email: emailSchema,
   password: passwordSchema,
+});
+
+export const updateProfileSchema = z.object({
+  username: usernameSchema,
 });
 
 export const loginUserSchema = z.object({
@@ -83,3 +89,4 @@ export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 export type ResetPasswordParamInput = z.infer<typeof resetPasswordParamSchema>;
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;

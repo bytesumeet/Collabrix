@@ -1,5 +1,5 @@
 import { sign, verify } from "hono/jwt";
-import { eq, or } from "drizzle-orm";
+import { and, eq, ne, or } from "drizzle-orm";
 import { usersTable } from "../../db/schema/user.schema";
 import type { IUser, INewUser } from "../../db/schema/user.schema";
 import {
@@ -20,6 +20,7 @@ import type {
   RegisterUserInput,
   ResendVerificationEmailInput,
   ResetPasswordInput,
+  UpdateProfileInput,
 } from "./user.validation";
 
 function hashPassword(password: string) {
@@ -399,6 +400,46 @@ export async function changePasswordService(
 
   await db
     .update(usersTable)
-    .set({ password: hashedPassword })
+    .set({
+      password: hashedPassword,
+      refreshToken: null,
+    })
     .where(eq(usersTable.id, user.id));
+}
+
+export async function updateUserProfileService(
+  userId: string,
+  { username }: UpdateProfileInput,
+) {
+  const [existing] = await db
+    .select({ id: usersTable.id })
+    .from(usersTable)
+    .where(and(eq(usersTable.username, username), ne(usersTable.id, userId)))
+    .limit(1);
+
+  if (existing) {
+    throw new ApiError(STATUS_CODES.CONFLICT, "Username is already taken");
+  }
+
+  const [updated] = await db
+    .update(usersTable)
+    .set({
+      username,
+      updatedAt: new Date(),
+    })
+    .where(eq(usersTable.id, userId))
+    .returning({
+      id: usersTable.id,
+      username: usersTable.username,
+      email: usersTable.email,
+      isEmailVerified: usersTable.isEmailVerified,
+      createdAt: usersTable.createdAt,
+      updatedAt: usersTable.updatedAt,
+    });
+
+  if (!updated) {
+    throw new ApiError(STATUS_CODES.NOT_FOUND, "User not found");
+  }
+
+  return updated;
 }
