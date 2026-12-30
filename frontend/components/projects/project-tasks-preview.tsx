@@ -76,7 +76,7 @@ export function ProjectTasksPreview({
         </div>
 
         <Link
-          href={`/projects/${projectId}?tab=tasks`}
+          href={`/projects/${projectId}/tasks`}
           className={cn(
             buttonVariants({ variant: "ghost", size: "xs" }),
             "gap-1 text-xs text-primary hover:text-primary"

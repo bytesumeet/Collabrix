@@ -1,0 +1,106 @@
+"use client";
+
+import { motion } from "motion/react";
+import {
+  RiCalendarLine,
+  RiCheckboxBlankCircleLine,
+  RiCheckboxCircleFill,
+  RiUserLine,
+} from "@remixicon/react";
+import {
+  SPRING_SNAPPY,
+  fadeUpVariants,
+} from "@/components/landing/motion-primitives";
+import { TaskPriorityBadge } from "@/components/projects/tasks/task-priority-badge";
+import { TaskStatusBadge } from "@/components/projects/tasks/task-status-badge";
+import type { ProjectTaskItem } from "@/types/dashboard";
+import { cn } from "@/lib/utils";
+
+function formatDueDate(value: string | null): string | null {
+  if (!value) return null;
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(parsed);
+}
+
+interface TaskCardProps {
+  task: ProjectTaskItem;
+  assigneeUsername?: string;
+}
+
+export function TaskCard({ task, assigneeUsername }: TaskCardProps) {
+  const isCompleted = task.status === "completed";
+  const dueDate = formatDueDate(task.dueDate);
+
+  return (
+    <motion.article
+      variants={fadeUpVariants}
+      whileHover={{ y: -1.5 }}
+      transition={SPRING_SNAPPY}
+      className="flex flex-col justify-between gap-3 rounded-2xl border border-border bg-card p-4 shadow-2xs transition-[border-color,box-shadow] duration-200 hover:border-primary/35 hover:shadow-xs sm:flex-row sm:items-center sm:p-5"
+    >
+      <div className="flex min-w-0 items-start gap-3">
+        {isCompleted ? (
+          <RiCheckboxCircleFill
+            className="mt-0.5 size-4.5 shrink-0 text-primary"
+            aria-hidden="true"
+          />
+        ) : (
+          <RiCheckboxBlankCircleLine
+            className="mt-0.5 size-4.5 shrink-0 text-muted-foreground"
+            aria-hidden="true"
+          />
+        )}
+
+        <div className="min-w-0 space-y-1">
+          <h3
+            className={cn(
+              "font-heading text-sm font-semibold sm:text-base",
+              isCompleted
+                ? "text-muted-foreground line-through"
+                : "text-card-foreground"
+            )}
+          >
+            {task.title}
+          </h3>
+
+          {task.description?.trim() && (
+            <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+              {task.description}
+            </p>
+          )}
+
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-0.5 text-xs text-muted-foreground">
+            {assigneeUsername ? (
+              <span className="inline-flex items-center gap-1 font-mono text-[11px]">
+                <RiUserLine className="size-3.5" aria-hidden="true" />
+                <span>@{assigneeUsername}</span>
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground/75">
+                <RiUserLine className="size-3.5" aria-hidden="true" />
+                <span>Unassigned</span>
+              </span>
+            )}
+
+            {dueDate && (
+              <span className="inline-flex items-center gap-1 font-mono text-[11px]">
+                <RiCalendarLine className="size-3.5" aria-hidden="true" />
+                <span>Due {dueDate}</span>
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="flex shrink-0 items-center gap-2 self-end sm:self-center">
+        <TaskPriorityBadge priority={task.priority} />
+        <TaskStatusBadge status={task.status} />
+      </div>
+    </motion.article>
+  );
+}

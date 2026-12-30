@@ -4,6 +4,7 @@ import Link from "next/link";
 import { motion } from "motion/react";
 import {
   RiDashboardLine,
+  RiMailSendLine,
   RiSettings3Line,
   RiTaskLine,
   RiTeamLine,
@@ -11,7 +12,12 @@ import {
 import { SPRING_SNAPPY } from "@/components/landing/motion-primitives";
 import { cn } from "@/lib/utils";
 
-export type ProjectTab = "overview" | "tasks" | "members" | "settings";
+export type ProjectTab =
+  | "overview"
+  | "tasks"
+  | "members"
+  | "invitations"
+  | "settings";
 
 interface ProjectNavigationProps {
   projectId: string;
@@ -26,6 +32,7 @@ const PROJECT_TABS: {
   { id: "overview", label: "Overview", icon: RiDashboardLine },
   { id: "tasks", label: "Tasks", icon: RiTaskLine },
   { id: "members", label: "Members", icon: RiTeamLine },
+  { id: "invitations", label: "Invitations", icon: RiMailSendLine },
   { id: "settings", label: "Settings", icon: RiSettings3Line },
 ];
 
@@ -44,8 +51,10 @@ export function ProjectNavigation({
         const href =
           tab.id === "overview"
             ? `/projects/${projectId}`
-            : tab.id === "members"
-              ? `/projects/${projectId}/members`
+            : tab.id === "tasks" ||
+                tab.id === "members" ||
+                tab.id === "invitations"
+              ? `/projects/${projectId}/${tab.id}`
               : `/projects/${projectId}?tab=${tab.id}`;
 
         return (

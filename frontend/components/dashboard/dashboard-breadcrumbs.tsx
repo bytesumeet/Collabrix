@@ -18,13 +18,19 @@ export function DashboardBreadcrumbs() {
   const isProjectDetail =
     segments.length >= 2 && segments[0] === "projects";
   const projectIdSegment = isProjectDetail ? segments[1] : null;
-  const isProjectMembers =
+  const isProjectSubpage =
     segments.length === 3 &&
     segments[0] === "projects" &&
-    segments[2] === "members";
+    (segments[2] === "tasks" ||
+      segments[2] === "members" ||
+      segments[2] === "invitations");
   const currentSegment = segments[segments.length - 1] ?? "dashboard";
-  const currentLabel = isProjectMembers
-    ? "Members"
+  const currentLabel = isProjectSubpage
+    ? segments[2] === "tasks"
+      ? "Tasks"
+      : segments[2] === "members"
+        ? "Members"
+        : "Invitations"
     : isProjectDetail
       ? "Project Details"
       : (SEGMENT_LABELS[currentSegment] ??
@@ -52,7 +58,7 @@ export function DashboardBreadcrumbs() {
           </Link>
         </>
       )}
-      {isProjectMembers && projectIdSegment && (
+      {isProjectSubpage && projectIdSegment && (
         <>
           <RiArrowRightSLine
             className="size-4 text-muted-foreground/70"
