@@ -27,6 +27,7 @@ import { TaskEmptyState } from "@/components/projects/tasks/task-empty-state";
 import { TaskKanbanBoard } from "@/components/projects/tasks/task-kanban-board";
 import { TaskList } from "@/components/projects/tasks/task-list";
 import { TaskSkeleton } from "@/components/projects/tasks/task-skeleton";
+import { TASK_STATUS_LABEL_MAP } from "@/components/projects/tasks/task-status-dropdown";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useCurrentUser } from "@/hooks/use-auth";
 import { useProjectDetails, useProjectTasks } from "@/hooks/use-projects";
@@ -81,6 +82,14 @@ export function ProjectTasksPage() {
     tone: "success" | "error";
     text: string;
   } | null>(null);
+
+  React.useEffect(() => {
+    if (!statusNotice) return;
+    const timer = window.setTimeout(() => {
+      setStatusNotice(null);
+    }, 4000);
+    return () => window.clearTimeout(timer);
+  }, [statusNotice]);
 
   React.useEffect(() => {
     const err = projectQuery.error ?? tasksQuery.error;
@@ -528,7 +537,23 @@ export function ProjectTasksPage() {
             onStatusChange={(id, next) => void handleKanbanStatusChange(id, next)}
           />
         ) : (
-          <TaskList tasks={filteredTasks} members={project.members} />
+          <TaskList
+            tasks={filteredTasks}
+            members={project.members}
+            canEdit={canCreate}
+            onStatusUpdated={(taskTitle, nextStatus) =>
+              setStatusNotice({
+                tone: "success",
+                text: `Updated "${taskTitle}" to ${TASK_STATUS_LABEL_MAP[nextStatus]}.`,
+              })
+            }
+            onStatusError={(message) =>
+              setStatusNotice({
+                tone: "error",
+                text: message,
+              })
+            }
+          />
         )
       ) : null}
 

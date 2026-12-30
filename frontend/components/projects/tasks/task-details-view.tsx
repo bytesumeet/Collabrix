@@ -25,8 +25,13 @@ import { ProjectHeader } from "@/components/projects/project-header";
 import { ProjectNavigation } from "@/components/projects/project-navigation";
 import { DeleteTaskDialog } from "@/components/projects/tasks/delete-task-dialog";
 import { EditTaskDialog } from "@/components/projects/tasks/edit-task-dialog";
+import { TaskActivitySection } from "@/components/projects/tasks/task-activity-section";
+import { TaskCommentsSection } from "@/components/projects/tasks/task-comments-section";
 import { TaskPriorityBadge } from "@/components/projects/tasks/task-priority-badge";
-import { TaskStatusBadge } from "@/components/projects/tasks/task-status-badge";
+import {
+  TASK_STATUS_LABEL_MAP,
+  TaskStatusDropdown,
+} from "@/components/projects/tasks/task-status-dropdown";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useCurrentUser } from "@/hooks/use-auth";
 import { useProjectDetails } from "@/hooks/use-projects";
@@ -62,7 +67,18 @@ export function TaskDetailsView() {
 
   const [editOpen, setEditOpen] = React.useState(false);
   const [deleteOpen, setDeleteOpen] = React.useState(false);
-  const [statusNotice, setStatusNotice] = React.useState<string | null>(null);
+  const [statusNotice, setStatusNotice] = React.useState<{
+    tone: "success" | "error";
+    text: string;
+  } | null>(null);
+
+  React.useEffect(() => {
+    if (!statusNotice) return;
+    const timer = window.setTimeout(() => {
+      setStatusNotice(null);
+    }, 4000);
+    return () => window.clearTimeout(timer);
+  }, [statusNotice]);
 
   React.useEffect(() => {
     const err = projectQuery.error ?? taskQuery.error;
@@ -243,19 +259,31 @@ export function TaskDetailsView() {
       <AnimatePresence>
         {statusNotice && (
           <motion.div
-            role="status"
+            role={statusNotice.tone === "error" ? "alert" : "status"}
             initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
-            className="flex items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/10 px-4 py-3 text-xs text-foreground"
+            className={cn(
+              "flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs",
+              statusNotice.tone === "success"
+                ? "border-primary/30 bg-primary/10 text-foreground"
+                : "border-destructive/30 bg-destructive/10 text-destructive"
+            )}
           >
             <div className="flex items-center gap-2">
-              <RiCheckboxCircleLine
-                className="size-4 shrink-0 text-primary"
-                aria-hidden="true"
-              />
-              <span>{statusNotice}</span>
+              {statusNotice.tone === "success" ? (
+                <RiCheckboxCircleLine
+                  className="size-4 shrink-0 text-primary"
+                  aria-hidden="true"
+                />
+              ) : (
+                <RiAlertLine
+                  className="size-4 shrink-0"
+                  aria-hidden="true"
+                />
+              )}
+              <span>{statusNotice.text}</span>
             </div>
             <button
               type="button"
@@ -308,7 +336,24 @@ export function TaskDetailsView() {
 
           <div className="flex shrink-0 items-center gap-2">
             <TaskPriorityBadge priority={task.priority} />
-            <TaskStatusBadge status={task.status} />
+            <TaskStatusDropdown
+              projectId={project.id}
+              taskId={task.id}
+              status={task.status}
+              canEdit={canManageTask}
+              onStatusUpdated={(nextStatus) =>
+                setStatusNotice({
+                  tone: "success",
+                  text: `Task status updated to ${TASK_STATUS_LABEL_MAP[nextStatus]}.`,
+                })
+              }
+              onStatusError={(message) =>
+                setStatusNotice({
+                  tone: "error",
+                  text: message,
+                })
+              }
+            />
           </div>
         </div>
 
@@ -377,6 +422,16 @@ export function TaskDetailsView() {
         </dl>
       </motion.article>
 
+      {/* Discussion & Activity History */}
+      <div className="grid gap-6 lg:grid-cols-12">
+        <div className="lg:col-span-7">
+          <TaskCommentsSection />
+        </div>
+        <div className="lg:col-span-5">
+          <TaskActivitySection />
+        </div>
+      </div>
+
       {canManageTask && (
         <>
           <EditTaskDialog
@@ -387,7 +442,10 @@ export function TaskDetailsView() {
             open={editOpen}
             onOpenChange={setEditOpen}
             onUpdated={(updated) =>
-              setStatusNotice(`Task "${updated.title}" updated successfully.`)
+              setStatusNotice({
+                tone: "success",
+                text: `Task "${updated.title}" updated successfully.`,
+              })
             }
           />
 

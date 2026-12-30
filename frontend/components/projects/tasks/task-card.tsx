@@ -1,5 +1,6 @@
 "use client";
 
+import * as React from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
 import {
@@ -14,8 +15,8 @@ import {
   fadeUpVariants,
 } from "@/components/landing/motion-primitives";
 import { TaskPriorityBadge } from "@/components/projects/tasks/task-priority-badge";
-import { TaskStatusBadge } from "@/components/projects/tasks/task-status-badge";
-import type { ProjectTaskItem } from "@/types/dashboard";
+import { TaskStatusDropdown } from "@/components/projects/tasks/task-status-dropdown";
+import type { ProjectTaskItem, TaskStatus } from "@/types/dashboard";
 import { cn } from "@/lib/utils";
 
 function formatDueDate(value: string | null): string | null {
@@ -32,9 +33,19 @@ function formatDueDate(value: string | null): string | null {
 interface TaskCardProps {
   task: ProjectTaskItem;
   assigneeUsername?: string;
+  canEdit?: boolean;
+  onStatusUpdated?: (nextStatus: TaskStatus) => void;
+  onStatusError?: (message: string) => void;
 }
 
-export function TaskCard({ task, assigneeUsername }: TaskCardProps) {
+export function TaskCard({
+  task,
+  assigneeUsername,
+  canEdit = false,
+  onStatusUpdated,
+  onStatusError,
+}: TaskCardProps) {
+  const [menuOpen, setMenuOpen] = React.useState(false);
   const isCompleted = task.status === "completed";
   const dueDate = formatDueDate(task.dueDate);
 
@@ -43,7 +54,10 @@ export function TaskCard({ task, assigneeUsername }: TaskCardProps) {
       variants={fadeUpVariants}
       whileHover={{ y: -1.5 }}
       transition={SPRING_SNAPPY}
-      className="flex flex-col justify-between gap-3 rounded-2xl border border-border bg-card p-4 shadow-2xs transition-[border-color,box-shadow] duration-200 hover:border-primary/35 hover:shadow-xs sm:flex-row sm:items-center sm:p-5"
+      className={cn(
+        "relative flex flex-col justify-between gap-3 rounded-2xl border border-border bg-card p-4 shadow-2xs transition-[border-color,box-shadow] duration-200 hover:border-primary/35 hover:shadow-xs sm:flex-row sm:items-center sm:p-5",
+        menuOpen ? "z-30" : "z-0"
+      )}
     >
       <div className="flex min-w-0 items-start gap-3">
         {isCompleted ? (
@@ -110,7 +124,15 @@ export function TaskCard({ task, assigneeUsername }: TaskCardProps) {
 
       <div className="flex shrink-0 items-center gap-2 self-end sm:self-center">
         <TaskPriorityBadge priority={task.priority} />
-        <TaskStatusBadge status={task.status} />
+        <TaskStatusDropdown
+          projectId={task.projectId}
+          taskId={task.id}
+          status={task.status}
+          canEdit={canEdit}
+          onOpenChange={setMenuOpen}
+          onStatusUpdated={onStatusUpdated}
+          onStatusError={onStatusError}
+        />
       </div>
     </motion.article>
   );

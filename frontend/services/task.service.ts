@@ -6,6 +6,11 @@ import type {
 import type { ProjectTaskItem, TaskStatus } from "@/types/dashboard";
 
 export const taskService = {
+  getMyAssignedTasks: () =>
+    apiRequest<ProjectTaskItem[]>("/api/v1/tasks/me", {
+      method: "GET",
+    }),
+
   getProjectTasks: (projectId: string) =>
     apiRequest<ProjectTaskItem[]>(`/api/v1/projects/${projectId}/tasks`, {
       method: "GET",
