@@ -12,6 +12,7 @@ import {
   type TaskStatus,
 } from "../../constants";
 import { ApiError } from "../../utils/apiError.util";
+import { touchProjectActivity } from "../projects/project.service";
 
 export interface CreateTaskServiceInput {
   projectId: string;
@@ -84,33 +85,36 @@ export async function createTaskService({
     }
   }
 
-  const [task] = await db
-    .insert(tasksTable)
-    .values({
-      projectId,
-      title,
-      description: description ?? null,
-      status: TASK_STATUS.TODO,
-      priority: priority ?? TASK_PRIORITY.MEDIUM,
-      assignedTo: assignedTo ?? null,
-      createdBy: requesterId,
-      dueDate: dueDate ?? null,
-    })
-    .returning({
-      id: tasksTable.id,
-      projectId: tasksTable.projectId,
-      title: tasksTable.title,
-      description: tasksTable.description,
-      status: tasksTable.status,
-      priority: tasksTable.priority,
-      assignedTo: tasksTable.assignedTo,
-      createdBy: tasksTable.createdBy,
-      dueDate: tasksTable.dueDate,
-      createdAt: tasksTable.createdAt,
-      updatedAt: tasksTable.updatedAt,
-    });
+  return db.transaction(async (tx) => {
+    const [task] = await tx
+      .insert(tasksTable)
+      .values({
+        projectId,
+        title,
+        description: description ?? null,
+        status: TASK_STATUS.TODO,
+        priority: priority ?? TASK_PRIORITY.MEDIUM,
+        assignedTo: assignedTo ?? null,
+        createdBy: requesterId,
+        dueDate: dueDate ?? null,
+      })
+      .returning({
+        id: tasksTable.id,
+        projectId: tasksTable.projectId,
+        title: tasksTable.title,
+        description: tasksTable.description,
+        status: tasksTable.status,
+        priority: tasksTable.priority,
+        assignedTo: tasksTable.assignedTo,
+        createdBy: tasksTable.createdBy,
+        dueDate: tasksTable.dueDate,
+        createdAt: tasksTable.createdAt,
+        updatedAt: tasksTable.updatedAt,
+      });
 
-  return task;
+    await touchProjectActivity(tx, projectId);
+    return task;
+  });
 }
 
 export async function getProjectTasksService(projectId: string, requesterId: string) {
@@ -305,28 +309,31 @@ export async function updateTaskService({
     }
   }
 
-  const [updatedTask] = await db
-    .update(tasksTable)
-    .set({
-      ...updateData,
-      updatedAt: new Date(),
-    })
-    .where(eq(tasksTable.id, task.id))
-    .returning({
-      id: tasksTable.id,
-      projectId: tasksTable.projectId,
-      title: tasksTable.title,
-      description: tasksTable.description,
-      status: tasksTable.status,
-      priority: tasksTable.priority,
-      assignedTo: tasksTable.assignedTo,
-      createdBy: tasksTable.createdBy,
-      dueDate: tasksTable.dueDate,
-      createdAt: tasksTable.createdAt,
-      updatedAt: tasksTable.updatedAt,
-    });
+  return db.transaction(async (tx) => {
+    const [updatedTask] = await tx
+      .update(tasksTable)
+      .set({
+        ...updateData,
+        updatedAt: new Date(),
+      })
+      .where(eq(tasksTable.id, task.id))
+      .returning({
+        id: tasksTable.id,
+        projectId: tasksTable.projectId,
+        title: tasksTable.title,
+        description: tasksTable.description,
+        status: tasksTable.status,
+        priority: tasksTable.priority,
+        assignedTo: tasksTable.assignedTo,
+        createdBy: tasksTable.createdBy,
+        dueDate: tasksTable.dueDate,
+        createdAt: tasksTable.createdAt,
+        updatedAt: tasksTable.updatedAt,
+      });
 
-  return updatedTask;
+    await touchProjectActivity(tx, task.projectId);
+    return updatedTask;
+  });
 }
 
 export async function deleteTaskService(
@@ -376,24 +383,27 @@ export async function deleteTaskService(
     );
   }
 
-  const [deletedTask] = await db
-    .delete(tasksTable)
-    .where(eq(tasksTable.id, task.id))
-    .returning({
-      id: tasksTable.id,
-      projectId: tasksTable.projectId,
-      title: tasksTable.title,
-      description: tasksTable.description,
-      status: tasksTable.status,
-      priority: tasksTable.priority,
-      assignedTo: tasksTable.assignedTo,
-      createdBy: tasksTable.createdBy,
-      dueDate: tasksTable.dueDate,
-      createdAt: tasksTable.createdAt,
-      updatedAt: tasksTable.updatedAt,
-    });
+  return db.transaction(async (tx) => {
+    const [deletedTask] = await tx
+      .delete(tasksTable)
+      .where(eq(tasksTable.id, task.id))
+      .returning({
+        id: tasksTable.id,
+        projectId: tasksTable.projectId,
+        title: tasksTable.title,
+        description: tasksTable.description,
+        status: tasksTable.status,
+        priority: tasksTable.priority,
+        assignedTo: tasksTable.assignedTo,
+        createdBy: tasksTable.createdBy,
+        dueDate: tasksTable.dueDate,
+        createdAt: tasksTable.createdAt,
+        updatedAt: tasksTable.updatedAt,
+      });
 
-  return deletedTask;
+    await touchProjectActivity(tx, task.projectId);
+    return deletedTask;
+  });
 }
 
 export async function getMyAssignedTasksService(requesterId: string) {

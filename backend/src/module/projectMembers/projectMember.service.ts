@@ -5,6 +5,7 @@ import { projectMembersTable } from "../../db/schema/projectMember.schema";
 import { usersTable } from "../../db/schema/user.schema";
 import { PROJECT_ROLE, STATUS_CODES } from "../../constants";
 import { ApiError } from "../../utils/apiError.util";
+import { touchProjectActivity } from "../projects/project.service";
 
 export type UpdatableProjectRole =
   | typeof PROJECT_ROLE.ADMIN
@@ -94,25 +95,28 @@ export async function updateProjectMemberRoleService(
     );
   }
 
-  const [updatedMember] = await db
-    .update(projectMembersTable)
-    .set({ role })
-    .where(
-      and(
-        eq(projectMembersTable.projectId, projectId),
-        eq(projectMembersTable.userId, targetUserId),
-      ),
-    )
-    .returning({
-      id: projectMembersTable.id,
-      projectId: projectMembersTable.projectId,
-      userId: projectMembersTable.userId,
-      role: projectMembersTable.role,
-      createdAt: projectMembersTable.createdAt,
-      updatedAt: projectMembersTable.updatedAt,
-    });
+  return db.transaction(async (tx) => {
+    const [updatedMember] = await tx
+      .update(projectMembersTable)
+      .set({ role })
+      .where(
+        and(
+          eq(projectMembersTable.projectId, projectId),
+          eq(projectMembersTable.userId, targetUserId),
+        ),
+      )
+      .returning({
+        id: projectMembersTable.id,
+        projectId: projectMembersTable.projectId,
+        userId: projectMembersTable.userId,
+        role: projectMembersTable.role,
+        createdAt: projectMembersTable.createdAt,
+        updatedAt: projectMembersTable.updatedAt,
+      });
 
-  return updatedMember;
+    await touchProjectActivity(tx, projectId);
+    return updatedMember;
+  });
 }
 
 export async function removeProjectMemberService(
@@ -204,26 +208,29 @@ export async function removeProjectMemberService(
     deleteConditions.push(eq(projectMembersTable.role, PROJECT_ROLE.MEMBER));
   }
 
-  const [deletedMember] = await db
-    .delete(projectMembersTable)
-    .where(and(...deleteConditions))
-    .returning({
-      id: projectMembersTable.id,
-      projectId: projectMembersTable.projectId,
-      userId: projectMembersTable.userId,
-      role: projectMembersTable.role,
-      createdAt: projectMembersTable.createdAt,
-      updatedAt: projectMembersTable.updatedAt,
-    });
+  return db.transaction(async (tx) => {
+    const [deletedMember] = await tx
+      .delete(projectMembersTable)
+      .where(and(...deleteConditions))
+      .returning({
+        id: projectMembersTable.id,
+        projectId: projectMembersTable.projectId,
+        userId: projectMembersTable.userId,
+        role: projectMembersTable.role,
+        createdAt: projectMembersTable.createdAt,
+        updatedAt: projectMembersTable.updatedAt,
+      });
 
-  if (!deletedMember) {
-    throw new ApiError(
-      STATUS_CODES.CONFLICT,
-      "Member role changed or member was already removed",
-    );
-  }
+    if (!deletedMember) {
+      throw new ApiError(
+        STATUS_CODES.CONFLICT,
+        "Member role changed or member was already removed",
+      );
+    }
 
-  return deletedMember;
+    await touchProjectActivity(tx, projectId);
+    return deletedMember;
+  });
 }
 
 export async function getProjectMembersService(

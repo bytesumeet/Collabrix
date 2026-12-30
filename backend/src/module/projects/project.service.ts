@@ -7,10 +7,23 @@ import { PROJECT_ROLE, STATUS_CODES } from "../../constants";
 import { ApiError } from "../../utils/apiError.util";
 import type { CreateProjectInput, UpdateProjectInput } from "./project.validation";
 
+type DbExecutor = Pick<typeof db, "update">;
+
+export async function touchProjectActivity(
+  executor: DbExecutor,
+  projectId: string,
+) {
+  await executor
+    .update(projectsTable)
+    .set({ lastActivityAt: new Date() })
+    .where(eq(projectsTable.id, projectId));
+}
+
 export async function createProjectService(
   userId: string,
   { title, description, status, dueDate }: CreateProjectInput,
 ) {
+  const now = new Date();
   return db.transaction(async (tx) => {
     const [project] = await tx
       .insert(projectsTable)
@@ -20,6 +33,7 @@ export async function createProjectService(
         ownedBy: userId,
         status,
         dueDate,
+        lastActivityAt: now,
       })
       .returning({
         id: projectsTable.id,
@@ -28,6 +42,7 @@ export async function createProjectService(
         ownedBy: projectsTable.ownedBy,
         status: projectsTable.status,
         dueDate: projectsTable.dueDate,
+        lastActivityAt: projectsTable.lastActivityAt,
         createdAt: projectsTable.createdAt,
         updatedAt: projectsTable.updatedAt,
       });
@@ -68,7 +83,10 @@ export async function updateProjectService(
 
   const [updatedProject] = await db
     .update(projectsTable)
-    .set(payload)
+    .set({
+      ...payload,
+      lastActivityAt: new Date(),
+    })
     .where(eq(projectsTable.id, projectId))
     .returning({
       id: projectsTable.id,
@@ -77,6 +95,7 @@ export async function updateProjectService(
       ownedBy: projectsTable.ownedBy,
       status: projectsTable.status,
       dueDate: projectsTable.dueDate,
+      lastActivityAt: projectsTable.lastActivityAt,
       createdAt: projectsTable.createdAt,
       updatedAt: projectsTable.updatedAt,
     });
@@ -93,6 +112,7 @@ export async function getProjectByIdService(projectId: string, userId: string) {
       ownedBy: projectsTable.ownedBy,
       status: projectsTable.status,
       dueDate: projectsTable.dueDate,
+      lastActivityAt: projectsTable.lastActivityAt,
       createdAt: projectsTable.createdAt,
       updatedAt: projectsTable.updatedAt,
     })
@@ -137,6 +157,7 @@ export async function getUserProjectsService(userId: string) {
       ownedBy: projectsTable.ownedBy,
       status: projectsTable.status,
       dueDate: projectsTable.dueDate,
+      lastActivityAt: projectsTable.lastActivityAt,
       createdAt: projectsTable.createdAt,
       updatedAt: projectsTable.updatedAt,
       role: projectMembersTable.role,

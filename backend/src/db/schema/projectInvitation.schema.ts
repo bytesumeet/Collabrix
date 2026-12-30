@@ -1,7 +1,12 @@
 import { sql } from "drizzle-orm";
 import { index, pgEnum, pgTable, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import { INVITATION_STATUS, INVITATION_STATUS_VALUES } from "../../constants";
+import {
+  INVITATION_STATUS,
+  INVITATION_STATUS_VALUES,
+  PROJECT_ROLE,
+} from "../../constants";
 import { projectsTable } from "./project.schema";
+import { projectRoleEnum } from "./projectMember.schema";
 import { usersTable } from "./user.schema";
 
 export const projectInvitationStatusEnum = pgEnum(
@@ -22,6 +27,7 @@ export const projectInvitationsTable = pgTable(
     invitedUserId: uuid()
       .notNull()
       .references(() => usersTable.id, { onDelete: "cascade" }),
+    role: projectRoleEnum().notNull().default(PROJECT_ROLE.MEMBER),
     status: projectInvitationStatusEnum().notNull().default(INVITATION_STATUS.PENDING),
     expiresAt: timestamp({ withTimezone: true }).notNull(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),

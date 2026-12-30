@@ -64,6 +64,7 @@ export const INVITATION_STATUS = {
   ACCEPTED: "accepted",
   REJECTED: "rejected",
   EXPIRED: "expired",
+  REVOKED: "revoked",
 } as const;
 
 export const INVITATION_STATUS_VALUES = [
@@ -71,6 +72,7 @@ export const INVITATION_STATUS_VALUES = [
   INVITATION_STATUS.ACCEPTED,
   INVITATION_STATUS.REJECTED,
   INVITATION_STATUS.EXPIRED,
+  INVITATION_STATUS.REVOKED,
 ] as const;
 
 export const TASK_STATUS = {

@@ -1,0 +1,109 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "fc044bf4-aeb2-42aa-8731-dd9e973715ad",
+  "prevIds": [
+    "17d14da3-a272-487d-96be-40be9d392483"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "project_invitation_status"
+      ],
+      "writes": [
+        "s|enum|public.project_invitation_status"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "projects",
+        "lastActivityAt"
+      ],
+      "writes": [
+        "s|col|public.projects.lastActivityAt",
+        "n|col|public.projects.lastActivityAt",
+        "e|col|public.projects.lastActivityAt"
+      ],
+      "reads": [
+        "n|tbl|public.projects",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "project_invitations",
+        "role"
+      ],
+      "writes": [
+        "s|col|public.project_invitations.role",
+        "n|col|public.project_invitations.role",
+        "e|col|public.project_invitations.role"
+      ],
+      "reads": [
+        "n|tbl|public.project_invitations",
+        "n|sch|public",
+        "n|enum|public.project_role"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "projects",
+        "name": "lastActivityAt",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "project_invitations",
+        "name": "role",
+        "type": "project_role",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'member'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"public\",\"project_invitation_status\"]",
+      "set": {
+        "values": [
+          "pending",
+          "accepted",
+          "rejected",
+          "expired",
+          "revoked"
+        ]
+      }
+    }
+  ]
+}

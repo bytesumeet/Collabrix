@@ -15,6 +15,7 @@ export const projectsTable = pgTable(
       .references(() => usersTable.id, { onDelete: "cascade" }),
     status: projectStatusEnum().notNull().default(PROJECT_STATUS.PLANNING),
     dueDate: date(),
+    lastActivityAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true })
       .notNull()
