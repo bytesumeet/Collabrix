@@ -1,6 +1,6 @@
 import type { ApiErrorData, ApiResponse } from "@/types/auth";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
+export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
 
 export class ApiClientError extends Error {
   statusCode: number;
@@ -20,7 +20,7 @@ export class ApiClientError extends Error {
 
 let refreshPromise: Promise<boolean> | null = null;
 
-async function attemptTokenRefresh(): Promise<boolean> {
+export async function attemptTokenRefresh(): Promise<boolean> {
   if (!refreshPromise) {
     refreshPromise = fetch(`${API_BASE_URL}/api/v1/users/refresh-token`, {
       method: "POST",

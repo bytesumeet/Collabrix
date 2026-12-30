@@ -9,12 +9,15 @@ import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import { MobileSidebar } from "@/components/dashboard/mobile-sidebar";
 import { Sidebar } from "@/components/dashboard/sidebar";
 import { useCurrentUser } from "@/hooks/use-auth";
+import { useRealtimeUpdates } from "@/hooks/use-realtime";
 
 export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const { data: user, isPending, isError } = useCurrentUser();
   const [sidebarCollapsed, setSidebarCollapsed] = React.useState(false);
   const [mobileOpen, setMobileOpen] = React.useState(false);
+
+  useRealtimeUpdates(Boolean(user));
 
   React.useEffect(() => {
     if (!isPending && (isError || !user)) {
