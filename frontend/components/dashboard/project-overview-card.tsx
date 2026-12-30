@@ -19,8 +19,8 @@ const STATUS_LABELS: Record<ProjectStatus, string> = {
 };
 
 const ROLE_LABELS: Record<ProjectRole, string> = {
-  project_owner: "Owner",
-  project_admin: "Admin",
+  project_owner: "Project Owner",
+  project_admin: "Project Admin",
   member: "Member",
 };
 

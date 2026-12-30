@@ -45,6 +45,11 @@ export const projectIdParamSchema = z.object({
   projectId: z.uuid("Invalid project ID"),
 });
 
+export const projectInsightsQuerySchema = z.object({
+  range: z.enum(["7d", "30d", "all"]).default("all"),
+});
+
 export type CreateProjectInput = z.infer<typeof createProjectSchema>;
 export type UpdateProjectInput = z.infer<typeof updateProjectSchema>;
 export type ProjectIdParamInput = z.infer<typeof projectIdParamSchema>;
+export type ProjectInsightsQueryInput = z.infer<typeof projectInsightsQuerySchema>;

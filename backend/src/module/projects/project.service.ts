@@ -26,8 +26,8 @@ export async function createProjectService(
   { title, description, status, dueDate }: CreateProjectInput,
 ) {
   const now = new Date();
-  return db.transaction(async (tx) => {
-    const [project] = await tx
+  const project = await db.transaction(async (tx) => {
+    const [created] = await tx
       .insert(projectsTable)
       .values({
         title,
@@ -48,17 +48,23 @@ export async function createProjectService(
         createdAt: projectsTable.createdAt,
         updatedAt: projectsTable.updatedAt,
       });
-    if (!project) {
+    if (!created) {
       throw new ApiError(STATUS_CODES.INTERNAL_SERVER_ERROR, "Failed to create project");
     }
     await tx.insert(projectMembersTable).values({
-      projectId: project.id,
+      projectId: created.id,
       userId,
       role: PROJECT_ROLE.OWNER,
     });
 
-    return project;
+    return created;
   });
+
+  void realtimeHub.emitToUser(userId, "project:created", {
+    projectId: project.id,
+  });
+
+  return project;
 }
 
 export async function updateProjectService(
@@ -66,29 +72,27 @@ export async function updateProjectService(
   userId: string,
   payload: UpdateProjectInput,
 ) {
-  const [existingProject] = await db
-    .select({
-      id: projectsTable.id,
-      ownedBy: projectsTable.ownedBy,
-    })
-    .from(projectsTable)
-    .where(eq(projectsTable.id, projectId))
-    .limit(1);
+  const [[existingProject], [membership]] = await Promise.all([
+    db
+      .select({ id: projectsTable.id })
+      .from(projectsTable)
+      .where(eq(projectsTable.id, projectId))
+      .limit(1),
+    db
+      .select({ role: projectMembersTable.role })
+      .from(projectMembersTable)
+      .where(
+        and(
+          eq(projectMembersTable.projectId, projectId),
+          eq(projectMembersTable.userId, userId),
+        ),
+      )
+      .limit(1),
+  ]);
 
   if (!existingProject) {
     throw new ApiError(STATUS_CODES.NOT_FOUND, "Project not found");
   }
-
-  const [membership] = await db
-    .select({ role: projectMembersTable.role })
-    .from(projectMembersTable)
-    .where(
-      and(
-        eq(projectMembersTable.projectId, projectId),
-        eq(projectMembersTable.userId, userId),
-      ),
-    )
-    .limit(1);
 
   if (!membership) {
     throw new ApiError(
@@ -154,35 +158,36 @@ export async function updateProjectService(
 }
 
 export async function getProjectByIdService(projectId: string, userId: string) {
-  const [project] = await db
-    .select({
-      id: projectsTable.id,
-      title: projectsTable.title,
-      description: projectsTable.description,
-      ownedBy: projectsTable.ownedBy,
-      status: projectsTable.status,
-      dueDate: projectsTable.dueDate,
-      lastActivityAt: projectsTable.lastActivityAt,
-      createdAt: projectsTable.createdAt,
-      updatedAt: projectsTable.updatedAt,
-    })
-    .from(projectsTable)
-    .where(eq(projectsTable.id, projectId))
-    .limit(1);
+  const [[project], members] = await Promise.all([
+    db
+      .select({
+        id: projectsTable.id,
+        title: projectsTable.title,
+        description: projectsTable.description,
+        ownedBy: projectsTable.ownedBy,
+        status: projectsTable.status,
+        dueDate: projectsTable.dueDate,
+        lastActivityAt: projectsTable.lastActivityAt,
+        createdAt: projectsTable.createdAt,
+        updatedAt: projectsTable.updatedAt,
+      })
+      .from(projectsTable)
+      .where(eq(projectsTable.id, projectId))
+      .limit(1),
+    db
+      .select({
+        userId: projectMembersTable.userId,
+        username: usersTable.username,
+        role: projectMembersTable.role,
+      })
+      .from(projectMembersTable)
+      .innerJoin(usersTable, eq(projectMembersTable.userId, usersTable.id))
+      .where(eq(projectMembersTable.projectId, projectId)),
+  ]);
 
   if (!project) {
     throw new ApiError(STATUS_CODES.NOT_FOUND, "Project not found");
   }
-
-  const members = await db
-    .select({
-      userId: projectMembersTable.userId,
-      username: usersTable.username,
-      role: projectMembersTable.role,
-    })
-    .from(projectMembersTable)
-    .innerJoin(usersTable, eq(projectMembersTable.userId, usersTable.id))
-    .where(eq(projectMembersTable.projectId, projectId));
 
   const isMember = members.some((member) => member.userId === userId);
   if (!isMember) {
@@ -239,6 +244,11 @@ export async function deleteProjectService(projectId: string, userId: string) {
     );
   }
 
+  const memberRows = await db
+    .select({ userId: projectMembersTable.userId })
+    .from(projectMembersTable)
+    .where(eq(projectMembersTable.projectId, projectId));
+
   const [deletedProject] = await db
     .delete(projectsTable)
     .where(eq(projectsTable.id, projectId))
@@ -248,6 +258,14 @@ export async function deleteProjectService(projectId: string, userId: string) {
       ownedBy: projectsTable.ownedBy,
     });
 
+  if (deletedProject) {
+    for (const member of memberRows) {
+      void realtimeHub.emitToUser(member.userId, "project:deleted", {
+        projectId: deletedProject.id,
+      });
+    }
+  }
+
   return deletedProject;
 }
 
@@ -255,26 +273,27 @@ export async function getProjectActivityService(
   projectId: string,
   userId: string,
 ) {
-  const [project] = await db
-    .select({ id: projectsTable.id })
-    .from(projectsTable)
-    .where(eq(projectsTable.id, projectId))
-    .limit(1);
+  const [[project], [membership]] = await Promise.all([
+    db
+      .select({ id: projectsTable.id })
+      .from(projectsTable)
+      .where(eq(projectsTable.id, projectId))
+      .limit(1),
+    db
+      .select({ id: projectMembersTable.id })
+      .from(projectMembersTable)
+      .where(
+        and(
+          eq(projectMembersTable.projectId, projectId),
+          eq(projectMembersTable.userId, userId),
+        ),
+      )
+      .limit(1),
+  ]);
 
   if (!project) {
     throw new ApiError(STATUS_CODES.NOT_FOUND, "Project not found");
   }
-
-  const [membership] = await db
-    .select({ id: projectMembersTable.id })
-    .from(projectMembersTable)
-    .where(
-      and(
-        eq(projectMembersTable.projectId, projectId),
-        eq(projectMembersTable.userId, userId),
-      ),
-    )
-    .limit(1);
 
   if (!membership) {
     throw new ApiError(

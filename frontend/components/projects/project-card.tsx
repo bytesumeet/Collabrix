@@ -82,17 +82,19 @@ export function ProjectCard({
             </div>
           </div>
 
-          <span
-            className={cn(
-              "shrink-0 rounded-md px-2 py-0.5 text-[11px] font-medium",
-              project.status === "completed" && "bg-primary/12 text-primary",
-              project.status === "planning" &&
-                "bg-secondary text-secondary-foreground",
-              project.status === "on_hold" && "bg-muted text-muted-foreground"
-            )}
-          >
-            {PROJECT_STATUS_LABELS[project.status]}
-          </span>
+          {!isList && (
+            <span
+              className={cn(
+                "shrink-0 rounded-md px-2 py-0.5 text-[11px] font-medium",
+                project.status === "completed" && "bg-primary/12 text-primary",
+                project.status === "planning" &&
+                  "bg-secondary text-secondary-foreground",
+                project.status === "on_hold" && "bg-muted text-muted-foreground"
+              )}
+            >
+              {PROJECT_STATUS_LABELS[project.status]}
+            </span>
+          )}
         </div>
 
         <p
@@ -107,15 +109,32 @@ export function ProjectCard({
 
       <div
         className={cn(
-          "flex items-center justify-between gap-3",
+          "flex flex-wrap items-center justify-between gap-2.5",
           isList
             ? "shrink-0 sm:border-l sm:border-border/70 sm:pl-4"
             : "border-t border-border/70 pt-3.5"
         )}
       >
-        <span className="rounded-md border border-border bg-background px-2.5 py-1 font-mono text-[11px] font-medium text-muted-foreground">
-          {PROJECT_ROLE_LABELS[project.role]}
-        </span>
+        <div className="flex items-center gap-2">
+          {isList && (
+            <span
+              className={cn(
+                "shrink-0 rounded-md px-2.5 py-1 text-[11px] font-medium",
+                project.status === "completed" && "bg-primary/12 text-primary",
+                project.status === "planning" &&
+                  "bg-secondary text-secondary-foreground",
+                project.status === "on_hold" &&
+                  "bg-muted text-muted-foreground"
+              )}
+            >
+              {PROJECT_STATUS_LABELS[project.status]}
+            </span>
+          )}
+
+          <span className="rounded-md border border-border bg-background px-2.5 py-1 font-mono text-[11px] font-medium text-muted-foreground">
+            {PROJECT_ROLE_LABELS[project.role]}
+          </span>
+        </div>
 
         <Link
           href={`/projects/${project.id}`}

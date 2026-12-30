@@ -8,7 +8,7 @@ import {
   RiCalendarLine,
   RiCheckboxCircleLine,
   RiCloseLine,
-  RiEditLine,
+  RiFlagLine,
   RiFolder3Line,
   RiHistoryLine,
   RiTeamLine,
@@ -18,8 +18,8 @@ import {
   EASE_OUT_EXPO,
   SPRING_SNAPPY,
 } from "@/components/landing/motion-primitives";
-import { EditProjectDialog } from "@/components/projects/edit-project-dialog";
 import { InviteMemberDialog } from "@/components/projects/invitations/invite-member-dialog";
+import { ProjectCompletionSuggestion } from "@/components/projects/project-completion-suggestion";
 import {
   PROJECT_ROLE_LABELS,
   PROJECT_STATUS_LABELS,
@@ -51,11 +51,9 @@ export function ProjectHeader({
   onInviteClick,
 }: ProjectHeaderProps) {
   const [inviteOpen, setInviteOpen] = React.useState(false);
-  const [editOpen, setEditOpen] = React.useState(false);
   const [updateNotice, setUpdateNotice] = React.useState<string | null>(null);
-  const canManageProject =
+  const canInvite =
     currentUserRole === "project_owner" || currentUserRole === "project_admin";
-  const canInvite = canManageProject;
 
   React.useEffect(() => {
     if (!updateNotice) return;
@@ -121,6 +119,13 @@ export function ProjectHeader({
             </span>
 
             <span className="inline-flex items-center gap-1.5 font-mono text-[11px]">
+              <RiFlagLine className="size-3.5" aria-hidden="true" />
+              <span>
+                Due {project.dueDate ? formatDate(project.dueDate) : "Not set"}
+              </span>
+            </span>
+
+            <span className="inline-flex items-center gap-1.5 font-mono text-[11px]">
               <RiHistoryLine className="size-3.5" aria-hidden="true" />
               <span>Last active {formatDate(project.lastActivityAt)}</span>
             </span>
@@ -142,19 +147,6 @@ export function ProjectHeader({
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2 self-start">
-          {canManageProject && (
-            <Button
-              type="button"
-              variant="outline"
-              size="default"
-              onClick={() => setEditOpen(true)}
-              className="h-9 gap-1.5 px-3 text-xs font-medium"
-            >
-              <RiEditLine className="size-3.5" aria-hidden="true" />
-              <span>Edit Project</span>
-            </Button>
-          )}
-
           {canInvite && (
             <motion.div
               whileHover={{ y: -1 }}
@@ -173,13 +165,7 @@ export function ProjectHeader({
             </motion.div>
           )}
 
-          <ProjectSettingsMenu
-            projectId={project.id}
-            currentUserRole={currentUserRole}
-            onEditClick={
-              canManageProject ? () => setEditOpen(true) : undefined
-            }
-          />
+          <ProjectSettingsMenu projectId={project.id} />
         </div>
       </div>
 
@@ -206,23 +192,20 @@ export function ProjectHeader({
         </div>
       )}
 
+      <ProjectCompletionSuggestion
+        project={project}
+        currentUserRole={currentUserRole}
+        onCompleted={(title) =>
+          setUpdateNotice(`Project "${title}" marked as Completed.`)
+        }
+      />
+
       {canInvite && !onInviteClick && (
         <InviteMemberDialog
           projectId={project.id}
           projectTitle={project.title}
           open={inviteOpen}
           onOpenChange={setInviteOpen}
-        />
-      )}
-
-      {canManageProject && (
-        <EditProjectDialog
-          project={project}
-          open={editOpen}
-          onOpenChange={setEditOpen}
-          onUpdated={(title) =>
-            setUpdateNotice(`Project "${title}" updated successfully.`)
-          }
         />
       )}
     </motion.section>

@@ -7,8 +7,10 @@ import {
   parseValidatedBody,
   parseValidatedParams,
   projectIdParamSchema,
+  projectInsightsQuerySchema,
   updateProjectSchema,
 } from "./project.validation";
+import { getProjectInsightsService } from "./projectInsights.service";
 import {
   createProjectService,
   deleteProjectService,
@@ -83,6 +85,25 @@ export const getProjectActivity = async (c: Context<AppEnv>) => {
       STATUS_CODES.OK,
       "Project activity fetched successfully",
       activity,
+    ),
+    STATUS_CODES.OK,
+  );
+};
+
+export const getProjectInsights = async (c: Context<AppEnv>) => {
+  const user = c.get("user");
+  const { projectId } = parseValidatedParams(c, projectIdParamSchema);
+  const parsedQuery = projectInsightsQuerySchema.safeParse({
+    range: c.req.query("range"),
+  });
+  const range = parsedQuery.success ? parsedQuery.data.range : "all";
+  const insights = await getProjectInsightsService(projectId, user.id, range);
+
+  return c.json(
+    new ApiResponse(
+      STATUS_CODES.OK,
+      "Project insights fetched successfully",
+      insights,
     ),
     STATUS_CODES.OK,
   );

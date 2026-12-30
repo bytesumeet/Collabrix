@@ -10,21 +10,18 @@ import {
   RiLockLine,
   RiRefreshLine,
   RiSearchLine,
-  RiSettings3Line,
   RiTaskLine,
   RiTeamLine,
 } from "@remixicon/react";
 import { EASE_OUT_EXPO } from "@/components/landing/motion-primitives";
-import {
-  PROJECT_ROLE_LABELS,
-  PROJECT_STATUS_LABELS,
-} from "@/components/projects/project-card";
+import { PROJECT_ROLE_LABELS } from "@/components/projects/project-card";
 import { ProjectHeader } from "@/components/projects/project-header";
 import {
   ProjectNavigation,
   type ProjectTab,
 } from "@/components/projects/project-navigation";
 import { ProjectOverview } from "@/components/projects/project-overview";
+import { ProjectSettingsTab } from "@/components/projects/project-settings-tab";
 import { ProjectTasksPreview } from "@/components/projects/project-tasks-preview";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useCurrentUser } from "@/hooks/use-auth";
@@ -272,30 +269,10 @@ export function ProjectDetailsView() {
           )}
 
           {activeTab === "settings" && (
-            <section className="rounded-2xl border border-border bg-card p-6 shadow-2xs">
-              <div className="flex items-center gap-2.5 border-b border-border/70 pb-4">
-                <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                  <RiSettings3Line className="size-4" aria-hidden="true" />
-                </div>
-                <h2 className="font-heading text-base font-semibold text-card-foreground">
-                  Project Settings
-                </h2>
-              </div>
-
-              <div className="mt-4 space-y-3 text-sm">
-                <p className="text-muted-foreground">
-                  Current status:{" "}
-                  <span className="font-medium text-foreground">
-                    {PROJECT_STATUS_LABELS[project.status]}
-                  </span>
-                </p>
-                <p className="text-xs leading-relaxed text-muted-foreground">
-                  {currentUserRole === "project_owner"
-                    ? "As Project Owner, you can update or delete this project from the project actions menu."
-                    : "Only the Project Owner can update project settings or delete this project."}
-                </p>
-              </div>
-            </section>
+            <ProjectSettingsTab
+              project={project}
+              currentUserRole={currentUserRole}
+            />
           )}
         </motion.div>
       </AnimatePresence>

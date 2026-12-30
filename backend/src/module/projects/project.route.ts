@@ -5,6 +5,7 @@ import {
   deleteProject,
   getProjectActivity,
   getProjectById,
+  getProjectInsights,
   getUserProjects,
   updateProject,
 } from "./project.controller";
@@ -17,5 +18,6 @@ projectRouter.get("/", getUserProjects);
 projectRouter.post("/", createProject);
 projectRouter.get("/:projectId", getProjectById);
 projectRouter.get("/:projectId/activity", getProjectActivity);
+projectRouter.get("/:projectId/insights", getProjectInsights);
 projectRouter.patch("/:projectId", updateProject);
 projectRouter.delete("/:projectId", deleteProject);

@@ -1,5 +1,6 @@
 "use client";
 
+import * as React from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
 import {
@@ -57,34 +58,74 @@ export function ProjectTasksPreview({
   isPending,
   isError,
 }: ProjectTasksPreviewProps) {
+  const [statusFilter, setStatusFilter] = React.useState<"all" | TaskStatus>(
+    "all"
+  );
   const memberMap = new Map(members.map((m) => [m.userId, m.username]));
-  const previewTasks = (tasks ?? []).slice(0, 5);
+  const filteredTasks = React.useMemo(() => {
+    const list = tasks ?? [];
+    if (statusFilter === "all") return list.slice(0, 5);
+    return list.filter((t) => t.status === statusFilter).slice(0, 5);
+  }, [tasks, statusFilter]);
 
   return (
     <motion.section
       variants={fadeUpVariants}
       className="rounded-2xl border border-border bg-card p-6 shadow-2xs"
     >
-      <div className="flex items-center justify-between gap-3 border-b border-border/70 pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-4">
         <div className="flex items-center gap-2.5">
           <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
             <RiTaskLine className="size-4" aria-hidden="true" />
           </div>
           <h2 className="font-heading text-base font-semibold text-card-foreground">
-            Recent Tasks
+            Project Tasks
           </h2>
         </div>
 
-        <Link
-          href={`/projects/${projectId}/tasks`}
-          className={cn(
-            buttonVariants({ variant: "ghost", size: "xs" }),
-            "gap-1 text-xs text-primary hover:text-primary"
-          )}
-        >
-          <span>View all ({tasks?.length ?? 0})</span>
-          <RiArrowRightLine className="size-3.5" aria-hidden="true" />
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            role="tablist"
+            aria-label="Filter project tasks"
+            className="inline-flex rounded-lg border border-border bg-muted/50 p-0.5 text-[11px]"
+          >
+            {(
+              [
+                { id: "all", label: "All" },
+                { id: "todo", label: "To Do" },
+                { id: "in_progress", label: "In Progress" },
+                { id: "completed", label: "Completed" },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={statusFilter === tab.id}
+                onClick={() => setStatusFilter(tab.id)}
+                className={cn(
+                  "rounded-md px-2.5 py-1 font-medium transition-colors",
+                  statusFilter === tab.id
+                    ? "bg-background text-foreground shadow-2xs"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <Link
+            href={`/projects/${projectId}/tasks`}
+            className={cn(
+              buttonVariants({ variant: "ghost", size: "xs" }),
+              "gap-1 text-xs text-primary hover:text-primary"
+            )}
+          >
+            <span>View all ({tasks?.length ?? 0})</span>
+            <RiArrowRightLine className="size-3.5" aria-hidden="true" />
+          </Link>
+        </div>
       </div>
 
       <div className="mt-4">
@@ -102,21 +143,25 @@ export function ProjectTasksPreview({
             <RiAlertLine className="size-4 shrink-0" aria-hidden="true" />
             <span>Unable to load project tasks right now.</span>
           </div>
-        ) : previewTasks.length === 0 ? (
+        ) : filteredTasks.length === 0 ? (
           <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-background/60 px-6 py-10 text-center">
             <div className="flex size-10 items-center justify-center rounded-xl bg-muted text-muted-foreground">
               <RiTaskLine className="size-5" aria-hidden="true" />
             </div>
             <h3 className="mt-3 font-heading text-sm font-semibold text-foreground">
-              No tasks yet
+              {statusFilter === "all"
+                ? "No tasks yet"
+                : `No ${STATUS_LABELS[statusFilter]} tasks`}
             </h3>
             <p className="mt-1 max-w-sm text-xs leading-relaxed text-muted-foreground">
-              This project does not have any tasks yet.
+              {statusFilter === "all"
+                ? "This project does not have any tasks yet."
+                : "Try selecting another status tab or view all tasks."}
             </p>
           </div>
         ) : (
           <ul className="space-y-2.5">
-            {previewTasks.map((task) => {
+            {filteredTasks.map((task) => {
               const due = formatDueDate(task.dueDate);
               const assigneeUsername = task.assignedTo
                 ? memberMap.get(task.assignedTo)

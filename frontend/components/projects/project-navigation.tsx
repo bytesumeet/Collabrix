@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { motion } from "motion/react";
 import {
+  RiBarChartBoxLine,
   RiDashboardLine,
   RiMailSendLine,
   RiSettings3Line,
@@ -17,6 +18,7 @@ export type ProjectTab =
   | "tasks"
   | "members"
   | "invitations"
+  | "insights"
   | "settings";
 
 interface ProjectNavigationProps {
@@ -33,6 +35,7 @@ const PROJECT_TABS: {
   { id: "tasks", label: "Tasks", icon: RiTaskLine },
   { id: "members", label: "Members", icon: RiTeamLine },
   { id: "invitations", label: "Invitations", icon: RiMailSendLine },
+  { id: "insights", label: "Insights", icon: RiBarChartBoxLine },
   { id: "settings", label: "Settings", icon: RiSettings3Line },
 ];
 
@@ -53,7 +56,8 @@ export function ProjectNavigation({
             ? `/projects/${projectId}`
             : tab.id === "tasks" ||
                 tab.id === "members" ||
-                tab.id === "invitations"
+                tab.id === "invitations" ||
+                tab.id === "insights"
               ? `/projects/${projectId}/${tab.id}`
               : `/projects/${projectId}?tab=${tab.id}`;
 
