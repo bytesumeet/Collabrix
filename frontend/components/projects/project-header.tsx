@@ -1,11 +1,13 @@
 "use client";
 
+import * as React from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
 import {
   RiArrowLeftLine,
   RiCalendarLine,
   RiFolder3Line,
+  RiHistoryLine,
   RiTeamLine,
   RiUserAddLine,
 } from "@remixicon/react";
@@ -13,6 +15,7 @@ import {
   EASE_OUT_EXPO,
   SPRING_SNAPPY,
 } from "@/components/landing/motion-primitives";
+import { InviteMemberDialog } from "@/components/projects/invitations/invite-member-dialog";
 import {
   PROJECT_ROLE_LABELS,
   PROJECT_STATUS_LABELS,
@@ -43,8 +46,17 @@ export function ProjectHeader({
   currentUserRole,
   onInviteClick,
 }: ProjectHeaderProps) {
+  const [inviteOpen, setInviteOpen] = React.useState(false);
   const canInvite =
     currentUserRole === "project_owner" || currentUserRole === "project_admin";
+
+  const handleInviteClick = () => {
+    if (onInviteClick) {
+      onInviteClick();
+    } else {
+      setInviteOpen(true);
+    }
+  };
 
   return (
     <motion.section
@@ -93,6 +105,11 @@ export function ProjectHeader({
               <span>Created {formatDate(project.createdAt)}</span>
             </span>
 
+            <span className="inline-flex items-center gap-1.5 font-mono text-[11px]">
+              <RiHistoryLine className="size-3.5" aria-hidden="true" />
+              <span>Last active {formatDate(project.lastActivityAt)}</span>
+            </span>
+
             <span className="inline-flex items-center gap-1.5">
               <RiTeamLine className="size-3.5" aria-hidden="true" />
               <span>
@@ -119,7 +136,7 @@ export function ProjectHeader({
               <Button
                 type="button"
                 size="default"
-                onClick={onInviteClick}
+                onClick={handleInviteClick}
                 className="h-9 gap-2 px-3.5 text-xs font-medium shadow-xs"
               >
                 <RiUserAddLine className="size-4" aria-hidden="true" />
@@ -134,6 +151,15 @@ export function ProjectHeader({
           />
         </div>
       </div>
+
+      {canInvite && !onInviteClick && (
+        <InviteMemberDialog
+          projectId={project.id}
+          projectTitle={project.title}
+          open={inviteOpen}
+          onOpenChange={setInviteOpen}
+        />
+      )}
     </motion.section>
   );
 }

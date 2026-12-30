@@ -8,9 +8,11 @@ import {
   SPRING_SNAPPY,
   VIEWPORT_ONCE,
 } from "@/components/landing/motion-primitives";
+import { useCurrentUser } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
 
 export function CtaSection() {
+  const { data: currentUser } = useCurrentUser();
   return (
     <section
       id="cta"
@@ -39,7 +41,7 @@ export function CtaSection() {
             </p>
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
               <motion.a
-                href="/sign-up"
+                href={currentUser ? "/dashboard" : "/sign-up"}
                 whileHover={{ y: -1.5 }}
                 whileTap={{ scale: 0.97 }}
                 transition={SPRING_SNAPPY}
@@ -48,7 +50,9 @@ export function CtaSection() {
                   "group h-10 gap-2 px-6 text-sm font-medium shadow-xs"
                 )}
               >
-                <span>Get Started Free</span>
+                <span>
+                  {currentUser ? "Go to Dashboard" : "Get Started Free"}
+                </span>
                 <RiArrowRightLine
                   className="size-4 transition-transform duration-200 group-hover:translate-x-0.5"
                   aria-hidden="true"

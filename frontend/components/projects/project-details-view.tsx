@@ -190,7 +190,6 @@ export function ProjectDetailsView() {
       <ProjectHeader
         project={project}
         currentUserRole={currentUserRole}
-        onInviteClick={() => router.push(`/projects/${project.id}/members`)}
       />
 
       <ProjectNavigation projectId={project.id} activeTab={activeTab} />

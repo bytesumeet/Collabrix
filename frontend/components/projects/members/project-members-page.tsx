@@ -199,12 +199,10 @@ export function ProjectMembersPage() {
       <ProjectMembersHeader
         projectName={project.title}
         totalMembers={totalMembers}
-        currentUserRole={currentUserRole}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         roleFilter={roleFilter}
         onRoleFilterChange={setRoleFilter}
-        onInviteClick={() => setInviteOpen(true)}
       />
 
       <AnimatePresence>

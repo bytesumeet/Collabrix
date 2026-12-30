@@ -25,7 +25,7 @@ function SignInFormContent() {
   const nextPath =
     rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//")
       ? rawNext
-      : "/";
+      : "/dashboard";
   const signInMutation = useSignIn();
   const resendMutation = useResendVerificationEmail();
   const [serverError, setServerError] = React.useState<string | null>(null);

@@ -21,12 +21,14 @@ export interface DashboardProjectItem {
   description: string | null;
   status: ProjectStatus;
   role: ProjectRole;
+  lastActivityAt?: string;
   createdAt: string;
 }
 
 export interface UserProjectItem extends DashboardProjectItem {
   ownedBy: string;
   dueDate: string | null;
+  lastActivityAt: string;
   updatedAt: string;
 }
 
@@ -57,6 +59,7 @@ export interface ProjectDetails {
   ownedBy: string;
   status: ProjectStatus;
   dueDate: string | null;
+  lastActivityAt: string;
   createdAt: string;
   updatedAt: string;
   members: ProjectMemberItem[];

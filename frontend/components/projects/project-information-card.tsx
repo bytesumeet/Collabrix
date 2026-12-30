@@ -95,9 +95,9 @@ export function ProjectInformationCard({
         </div>
 
         <div>
-          <dt className="text-muted-foreground">Last Updated</dt>
+          <dt className="text-muted-foreground">Last Activity</dt>
           <dd className="mt-1 font-mono font-medium text-foreground">
-            {formatDate(project.updatedAt)}
+            {formatDate(project.lastActivityAt)}
           </dd>
         </div>
 

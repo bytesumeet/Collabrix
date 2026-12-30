@@ -1,9 +1,6 @@
 "use client";
 
-import { motion } from "motion/react";
-import { RiSearchLine, RiUserAddLine } from "@remixicon/react";
-import { SPRING_SNAPPY } from "@/components/landing/motion-primitives";
-import { Button } from "@/components/ui/button";
+import { RiSearchLine } from "@remixicon/react";
 import type { ProjectRole } from "@/types/dashboard";
 import { cn } from "@/lib/utils";
 
@@ -19,27 +16,20 @@ const ROLE_FILTERS: { value: MemberRoleFilter; label: string }[] = [
 interface ProjectMembersHeaderProps {
   projectName?: string;
   totalMembers: number;
-  currentUserRole?: ProjectRole;
   searchQuery: string;
   onSearchChange: (value: string) => void;
   roleFilter: MemberRoleFilter;
   onRoleFilterChange: (role: MemberRoleFilter) => void;
-  onInviteClick?: () => void;
 }
 
 export function ProjectMembersHeader({
   projectName,
   totalMembers,
-  currentUserRole,
   searchQuery,
   onSearchChange,
   roleFilter,
   onRoleFilterChange,
-  onInviteClick,
 }: ProjectMembersHeaderProps) {
-  const canInvite =
-    currentUserRole === "project_owner" || currentUserRole === "project_admin";
-
   return (
     <div className="space-y-5">
       <div className="flex flex-col justify-between gap-4 border-b border-border/70 pb-5 sm:flex-row sm:items-center">
@@ -60,25 +50,6 @@ export function ProjectMembersHeader({
             </p>
           )}
         </div>
-
-        {canInvite && (
-          <motion.div
-            whileHover={{ y: -1 }}
-            whileTap={{ scale: 0.98 }}
-            transition={SPRING_SNAPPY}
-            className="shrink-0"
-          >
-            <Button
-              type="button"
-              size="default"
-              onClick={onInviteClick}
-              className="h-9 gap-2 px-3.5 text-xs font-medium shadow-xs"
-            >
-              <RiUserAddLine className="size-4" aria-hidden="true" />
-              <span>Invite Members</span>
-            </Button>
-          </motion.div>
-        )}
       </div>
 
       {/* Search & Role Filter */}

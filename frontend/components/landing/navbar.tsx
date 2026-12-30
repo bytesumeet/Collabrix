@@ -8,7 +8,12 @@ import {
   useMotionValueEvent,
   useScroll,
 } from "motion/react";
-import { RiCloseLine, RiLogoutBoxRLine, RiMenuLine } from "@remixicon/react";
+import {
+  RiCloseLine,
+  RiDashboardLine,
+  RiLogoutBoxRLine,
+  RiMenuLine,
+} from "@remixicon/react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { CollabrixLogo } from "@/components/landing/collabrix-logo";
 import {
@@ -88,9 +93,22 @@ export function Navbar() {
           <ThemeToggle />
           {currentUser ? (
             <>
-              <span className="rounded-lg border border-border bg-muted/60 px-2.5 py-1.5 font-mono text-xs font-medium text-foreground">
+              <Link
+                href="/dashboard"
+                className="rounded-lg border border-border bg-muted/60 px-2.5 py-1.5 font-mono text-xs font-medium text-foreground transition-colors hover:bg-muted"
+              >
                 @{currentUser.username}
-              </span>
+              </Link>
+              <Link
+                href="/dashboard"
+                className={cn(
+                  buttonVariants({ variant: "default", size: "default" }),
+                  "gap-1.5"
+                )}
+              >
+                <RiDashboardLine className="size-4" aria-hidden="true" />
+                <span>Dashboard</span>
+              </Link>
               <Button
                 type="button"
                 variant="ghost"
@@ -188,6 +206,17 @@ export function Navbar() {
                     <div className="px-3 py-1.5 font-mono text-xs font-medium text-muted-foreground">
                       Signed in as @{currentUser.username}
                     </div>
+                    <Link
+                      href="/dashboard"
+                      onClick={() => setMobileOpen(false)}
+                      className={cn(
+                        buttonVariants({ variant: "default", size: "lg" }),
+                        "w-full justify-center gap-1.5"
+                      )}
+                    >
+                      <RiDashboardLine className="size-4" aria-hidden="true" />
+                      <span>Go to Dashboard</span>
+                    </Link>
                     <Button
                       type="button"
                       variant="outline"

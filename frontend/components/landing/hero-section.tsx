@@ -24,6 +24,7 @@ import {
   fadeUpVariants,
   staggerContainerVariants,
 } from "@/components/landing/motion-primitives";
+import { useCurrentUser } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
 
 const HERO_TASKS = [
@@ -67,6 +68,7 @@ export function HeroSection() {
   const heroRef = React.useRef<HTMLElement>(null);
   const isHeroInView = useInView(heroRef, { amount: 0.15 });
   const shouldReduceMotion = useReducedMotion();
+  const { data: currentUser } = useCurrentUser();
 
   const { scrollYProgress } = useScroll({
     target: heroRef,
@@ -132,7 +134,7 @@ export function HeroSection() {
               className="mt-8 flex flex-wrap items-center gap-3"
             >
               <motion.a
-                href="/sign-up"
+                href={currentUser ? "/dashboard" : "/sign-up"}
                 whileHover={{ y: -1.5 }}
                 whileTap={{ scale: 0.97 }}
                 transition={SPRING_SNAPPY}
@@ -141,7 +143,9 @@ export function HeroSection() {
                   "group h-10 gap-2 px-5 text-sm font-medium shadow-xs"
                 )}
               >
-                <span>Get Started Free</span>
+                <span>
+                  {currentUser ? "Go to Dashboard" : "Get Started Free"}
+                </span>
                 <RiArrowRightLine
                   className="size-4 transition-transform duration-200 group-hover:translate-x-0.5"
                   aria-hidden="true"

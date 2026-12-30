@@ -250,29 +250,14 @@ export function ProjectInvitationsPage() {
 
       <ProjectNavigation projectId={project.id} activeTab="invitations" />
 
-      <div className="flex flex-col justify-between gap-4 border-b border-border/70 pb-5 sm:flex-row sm:items-center">
-        <div>
-          <h2 className="font-heading text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-            Project Invitations
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Invite registered Collabrix users to{" "}
-            <span className="font-medium text-foreground">{project.title}</span>
-            .
-          </p>
-        </div>
-
-        {canInvite && (
-          <Button
-            type="button"
-            size="default"
-            onClick={() => setInviteOpen(true)}
-            className="h-9 gap-2 self-start px-3.5 text-xs font-medium shadow-xs sm:self-auto"
-          >
-            <RiUserAddLine className="size-4" aria-hidden="true" />
-            <span>Invite Members</span>
-          </Button>
-        )}
+      <div className="border-b border-border/70 pb-5">
+        <h2 className="font-heading text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+          Project Invitations
+        </h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Invite registered Collabrix users to{" "}
+          <span className="font-medium text-foreground">{project.title}</span>.
+        </p>
       </div>
 
       <AnimatePresence>
