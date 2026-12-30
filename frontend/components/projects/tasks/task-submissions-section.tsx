@@ -15,6 +15,7 @@ import {
   RiTimeLine,
 } from "@remixicon/react";
 import { EASE_OUT_EXPO } from "@/components/landing/motion-primitives";
+import { PROJECT_ROLE_LABELS } from "@/components/projects/project-card";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -531,26 +532,63 @@ export function TaskSubmissionsSection({
                     {submission.description}
                   </p>
 
-                  {(submission.reviewFeedback || submission.reviewedAt) && (
-                    <div className="mt-3 rounded-lg border border-border/70 bg-muted/40 p-3 text-xs">
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-muted-foreground">
-                        <span className="font-medium text-foreground">
-                          Review Feedback
-                          {submission.reviewer
-                            ? ` from @${submission.reviewer.username}`
-                            : ""}
+                  {submission.reviewStatus !== "pending_review" && (
+                    <div
+                      aria-label="Review details"
+                      className="mt-3 rounded-xl border border-border/80 bg-muted/40 p-3.5 text-xs"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-2">
+                        <span className="font-heading text-xs font-semibold text-foreground">
+                          Review Details
                         </span>
-                        {submission.reviewedAt && (
-                          <span className="font-mono text-[11px]">
-                            {formatDateTime(submission.reviewedAt)}
-                          </span>
+                        <SubmissionStatusBadge status={submission.reviewStatus} />
+                      </div>
+
+                      <dl className="mt-2.5 grid gap-2 sm:grid-cols-2">
+                        <div>
+                          <dt className="text-[11px] text-muted-foreground">
+                            Reviewed by
+                          </dt>
+                          <dd className="mt-0.5 flex flex-wrap items-center gap-1.5 font-mono text-xs font-medium text-foreground">
+                            <span>
+                              {submission.reviewer
+                                ? `@${submission.reviewer.username}`
+                                : "Former member"}
+                            </span>
+                            {submission.reviewer?.role && (
+                              <span className="rounded border border-border bg-background px-1.5 py-0.5 text-[10px] font-normal text-muted-foreground">
+                                {PROJECT_ROLE_LABELS[submission.reviewer.role]}
+                              </span>
+                            )}
+                          </dd>
+                        </div>
+
+                        <div>
+                          <dt className="text-[11px] text-muted-foreground">
+                            Reviewed on
+                          </dt>
+                          <dd className="mt-0.5 font-mono text-xs font-medium text-foreground">
+                            {submission.reviewedAt
+                              ? formatDateTime(submission.reviewedAt)
+                              : "—"}
+                          </dd>
+                        </div>
+                      </dl>
+
+                      <div className="mt-2.5 border-t border-border/60 pt-2">
+                        <p className="text-[11px] text-muted-foreground">
+                          Feedback
+                        </p>
+                        {submission.reviewFeedback?.trim() ? (
+                          <p className="mt-1 whitespace-pre-wrap text-foreground/90">
+                            {submission.reviewFeedback}
+                          </p>
+                        ) : (
+                          <p className="mt-1 italic text-muted-foreground">
+                            No additional feedback provided.
+                          </p>
                         )}
                       </div>
-                      {submission.reviewFeedback && (
-                        <p className="mt-1.5 whitespace-pre-wrap text-foreground/90">
-                          {submission.reviewFeedback}
-                        </p>
-                      )}
                     </div>
                   )}
 

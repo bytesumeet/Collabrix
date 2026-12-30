@@ -40,14 +40,14 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <MotionProvider>
-      <div className="marketing-theme flex min-h-screen bg-background text-foreground">
+      <div className="marketing-theme flex min-h-screen bg-background text-foreground lg:h-screen lg:overflow-hidden">
         <Sidebar collapsed={sidebarCollapsed} />
         <MobileSidebar
           open={mobileOpen}
           onClose={() => setMobileOpen(false)}
         />
 
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex min-w-0 flex-1 flex-col lg:overflow-hidden">
           <DashboardHeader
             user={user}
             collapsed={sidebarCollapsed}
@@ -55,7 +55,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
             onOpenMobileSidebar={() => setMobileOpen(true)}
           />
 
-          <main className="flex-1 p-4 sm:p-6 lg:p-8">
+          <main className="flex-1 p-4 motion-safe:scroll-smooth sm:p-6 lg:overflow-y-auto lg:overscroll-none lg:p-8">
             <div className="mx-auto w-full max-w-6xl">{children}</div>
           </main>
         </div>

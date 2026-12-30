@@ -40,12 +40,12 @@ export function DashboardSidebar({ collapsed }: DashboardSidebarProps) {
       animate={{ width: collapsed ? 72 : 248 }}
       transition={{ duration: 0.25, ease: EASE_OUT_EXPO }}
       aria-label="Dashboard sidebar"
-      className="hidden shrink-0 flex-col border-r border-border bg-card/60 lg:flex"
+      className="hidden h-full shrink-0 flex-col border-r border-border bg-card/60 lg:flex"
     >
       {/* Brand Header */}
       <div
         className={cn(
-          "flex h-16 items-center border-b border-border/70 px-4",
+          "flex h-16 shrink-0 items-center border-b border-border/70 px-4",
           collapsed ? "justify-center" : "justify-start"
         )}
       >
@@ -59,13 +59,17 @@ export function DashboardSidebar({ collapsed }: DashboardSidebarProps) {
       </div>
 
       {/* Primary Navigation */}
-      <nav aria-label="Main navigation" className="flex-1 space-y-1 p-3">
+      <nav
+        aria-label="Main navigation"
+        className="flex-1 space-y-1 overflow-y-auto overscroll-none p-3"
+      >
         {DASHBOARD_NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const isActive =
             (item.href === "/dashboard" && pathname === "/dashboard") ||
             (item.href === "/projects" && pathname.startsWith("/projects")) ||
-            (item.href === "/my-tasks" && pathname.startsWith("/my-tasks"));
+            (item.href === "/my-tasks" && pathname.startsWith("/my-tasks")) ||
+            (item.href === "/settings" && pathname.startsWith("/settings"));
 
           return (
             <Link

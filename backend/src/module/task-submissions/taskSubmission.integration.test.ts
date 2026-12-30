@@ -282,6 +282,8 @@ describe("Task Submissions API", () => {
       "Please include edge-case handling notes.",
     );
     expect(body.data.reviewer.id).toBe(admin.id);
+    expect(body.data.reviewer.username).toBe(admin.username);
+    expect(body.data.reviewer.role).toBe(PROJECT_ROLE.ADMIN);
     expect(body.data.reviewedAt).toBeTruthy();
   });
 
@@ -336,6 +338,8 @@ describe("Task Submissions API", () => {
     const approveBody = await approveRes.json();
     expect(approveBody.data.reviewStatus).toBe("approved");
     expect(approveBody.data.reviewer.id).toBe(owner.id);
+    expect(approveBody.data.reviewer.username).toBe(owner.username);
+    expect(approveBody.data.reviewer.role).toBe(PROJECT_ROLE.OWNER);
     expect(approveBody.data.reviewFeedback).toBe("Looks great!");
 
     const resubmitRes = await app.request(

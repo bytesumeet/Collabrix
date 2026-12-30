@@ -3,15 +3,13 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AnimatePresence, motion } from "motion/react";
+import { motion } from "motion/react";
 import {
   RiAlertLine,
   RiArrowRightLine,
   RiCalendarLine,
   RiCheckboxBlankCircleLine,
   RiCheckboxCircleFill,
-  RiCheckboxCircleLine,
-  RiCloseLine,
   RiFolder3Line,
   RiProgress3Line,
   RiRefreshLine,
@@ -20,17 +18,13 @@ import {
   RiTimeLine,
 } from "@remixicon/react";
 import {
-  EASE_OUT_EXPO,
   SPRING_SNAPPY,
   fadeUpVariants,
   staggerContainerVariants,
 } from "@/components/landing/motion-primitives";
 import { TaskPriorityBadge } from "@/components/projects/tasks/task-priority-badge";
 import { TaskSkeleton } from "@/components/projects/tasks/task-skeleton";
-import {
-  TASK_STATUS_LABEL_MAP,
-  TaskStatusDropdown,
-} from "@/components/projects/tasks/task-status-dropdown";
+import { TaskStatusBadge } from "@/components/projects/tasks/task-status-badge";
 import { Button } from "@/components/ui/button";
 import { useProjects } from "@/hooks/use-projects";
 import { useMyTasks } from "@/hooks/use-tasks";
@@ -75,21 +69,6 @@ export function MyTasksView() {
     React.useState<PriorityFilter>("all");
   const [sortBy, setSortBy] = React.useState<SortOption>("default");
   const [nowMs] = React.useState(() => Date.now());
-  const [openMenuTaskId, setOpenMenuTaskId] = React.useState<string | null>(
-    null
-  );
-  const [statusNotice, setStatusNotice] = React.useState<{
-    tone: "success" | "error";
-    text: string;
-  } | null>(null);
-
-  React.useEffect(() => {
-    if (!statusNotice) return;
-    const timer = window.setTimeout(() => {
-      setStatusNotice(null);
-    }, 4000);
-    return () => window.clearTimeout(timer);
-  }, [statusNotice]);
 
   React.useEffect(() => {
     if (
@@ -394,45 +373,6 @@ export function MyTasksView() {
         </div>
       </div>
 
-      {/* Status Notification Banner */}
-      <AnimatePresence>
-        {statusNotice && (
-          <motion.div
-            role={statusNotice.tone === "error" ? "alert" : "status"}
-            initial={{ opacity: 0, y: -6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
-            className={cn(
-              "flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs",
-              statusNotice.tone === "success"
-                ? "border-primary/30 bg-primary/10 text-foreground"
-                : "border-destructive/30 bg-destructive/10 text-destructive"
-            )}
-          >
-            <div className="flex items-center gap-2">
-              {statusNotice.tone === "success" ? (
-                <RiCheckboxCircleLine
-                  className="size-4 shrink-0 text-primary"
-                  aria-hidden="true"
-                />
-              ) : (
-                <RiAlertLine className="size-4 shrink-0" aria-hidden="true" />
-              )}
-              <span>{statusNotice.text}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setStatusNotice(null)}
-              aria-label="Dismiss notification"
-              className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            >
-              <RiCloseLine className="size-3.5" aria-hidden="true" />
-            </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
       {/* Error State */}
       {tasksQuery.isError && (
         <div
@@ -502,13 +442,9 @@ export function MyTasksView() {
         >
           {filteredTasks.map((task) => {
             const project = projectMap.get(task.projectId);
-            const canEdit =
-              project?.role === "project_owner" ||
-              project?.role === "project_admin";
             const isCompleted = task.status === "completed";
             const dueFormatted = formatDate(task.dueDate);
             const createdFormatted = formatDate(task.createdAt);
-            const isMenuOpen = openMenuTaskId === task.id;
 
             return (
               <motion.article
@@ -516,10 +452,7 @@ export function MyTasksView() {
                 variants={fadeUpVariants}
                 whileHover={{ y: -1.5 }}
                 transition={SPRING_SNAPPY}
-                className={cn(
-                  "relative flex flex-col justify-between gap-3 rounded-2xl border border-border bg-card p-4 shadow-2xs transition-[border-color,box-shadow] duration-200 hover:border-primary/35 hover:shadow-xs sm:flex-row sm:items-center sm:p-5",
-                  isMenuOpen ? "z-30" : "z-0"
-                )}
+                className="relative flex flex-col justify-between gap-3 rounded-2xl border border-border bg-card p-4 shadow-2xs transition-[border-color,box-shadow] duration-200 hover:border-primary/35 hover:shadow-xs sm:flex-row sm:items-center sm:p-5"
               >
                 <div className="flex min-w-0 items-start gap-3">
                   {isCompleted ? (
@@ -595,28 +528,7 @@ export function MyTasksView() {
 
                 <div className="flex shrink-0 items-center gap-2 self-end sm:self-center">
                   <TaskPriorityBadge priority={task.priority} />
-                  <TaskStatusDropdown
-                    projectId={task.projectId}
-                    taskId={task.id}
-                    status={task.status}
-                    canEdit={canEdit}
-                    latestSubmissionStatus={task.latestSubmissionStatus}
-                    onOpenChange={(open) =>
-                      setOpenMenuTaskId(open ? task.id : null)
-                    }
-                    onStatusUpdated={(nextStatus) =>
-                      setStatusNotice({
-                        tone: "success",
-                        text: `Updated "${task.title}" to ${TASK_STATUS_LABEL_MAP[nextStatus]}.`,
-                      })
-                    }
-                    onStatusError={(message) =>
-                      setStatusNotice({
-                        tone: "error",
-                        text: message,
-                      })
-                    }
-                  />
+                  <TaskStatusBadge status={task.status} />
                 </div>
               </motion.article>
             );

@@ -253,6 +253,7 @@ export interface TaskSubmissionItem {
   reviewer: {
     id: string;
     username: string;
+    role?: ProjectRole | null;
   } | null;
 }
 

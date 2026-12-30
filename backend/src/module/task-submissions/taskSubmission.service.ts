@@ -19,6 +19,7 @@ import { touchProjectActivity } from "../projects/project.service";
 
 const submitterUsers = alias(usersTable, "submitter_users");
 const reviewerUsers = alias(usersTable, "reviewer_users");
+const reviewerMembers = alias(projectMembersTable, "reviewer_members");
 
 type DbOrTx = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -153,6 +154,7 @@ async function getHydratedSubmission(executor: DbOrTx, submissionId: string) {
       submitterUsername: submitterUsers.username,
       reviewerId: reviewerUsers.id,
       reviewerUsername: reviewerUsers.username,
+      reviewerRole: reviewerMembers.role,
     })
     .from(taskSubmissionsTable)
     .innerJoin(
@@ -162,6 +164,13 @@ async function getHydratedSubmission(executor: DbOrTx, submissionId: string) {
     .leftJoin(
       reviewerUsers,
       eq(taskSubmissionsTable.reviewerId, reviewerUsers.id),
+    )
+    .leftJoin(
+      reviewerMembers,
+      and(
+        eq(reviewerMembers.projectId, taskSubmissionsTable.projectId),
+        eq(reviewerMembers.userId, taskSubmissionsTable.reviewerId),
+      ),
     )
     .where(eq(taskSubmissionsTable.id, submissionId))
     .limit(1);
@@ -190,6 +199,7 @@ async function getHydratedSubmission(executor: DbOrTx, submissionId: string) {
         ? {
             id: row.reviewerId,
             username: row.reviewerUsername,
+            role: row.reviewerRole ?? null,
           }
         : null,
   };
@@ -218,6 +228,7 @@ export async function getTaskSubmissionsService(
       submitterUsername: submitterUsers.username,
       reviewerId: reviewerUsers.id,
       reviewerUsername: reviewerUsers.username,
+      reviewerRole: reviewerMembers.role,
     })
     .from(taskSubmissionsTable)
     .innerJoin(
@@ -227,6 +238,13 @@ export async function getTaskSubmissionsService(
     .leftJoin(
       reviewerUsers,
       eq(taskSubmissionsTable.reviewerId, reviewerUsers.id),
+    )
+    .leftJoin(
+      reviewerMembers,
+      and(
+        eq(reviewerMembers.projectId, taskSubmissionsTable.projectId),
+        eq(reviewerMembers.userId, taskSubmissionsTable.reviewerId),
+      ),
     )
     .where(
       and(
@@ -259,6 +277,7 @@ export async function getTaskSubmissionsService(
         ? {
             id: row.reviewerId,
             username: row.reviewerUsername,
+            role: row.reviewerRole ?? null,
           }
         : null,
   }));
