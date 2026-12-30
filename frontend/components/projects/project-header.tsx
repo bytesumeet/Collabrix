@@ -6,6 +6,9 @@ import { motion } from "motion/react";
 import {
   RiArrowLeftLine,
   RiCalendarLine,
+  RiCheckboxCircleLine,
+  RiCloseLine,
+  RiEditLine,
   RiFolder3Line,
   RiHistoryLine,
   RiTeamLine,
@@ -15,6 +18,7 @@ import {
   EASE_OUT_EXPO,
   SPRING_SNAPPY,
 } from "@/components/landing/motion-primitives";
+import { EditProjectDialog } from "@/components/projects/edit-project-dialog";
 import { InviteMemberDialog } from "@/components/projects/invitations/invite-member-dialog";
 import {
   PROJECT_ROLE_LABELS,
@@ -47,8 +51,19 @@ export function ProjectHeader({
   onInviteClick,
 }: ProjectHeaderProps) {
   const [inviteOpen, setInviteOpen] = React.useState(false);
-  const canInvite =
+  const [editOpen, setEditOpen] = React.useState(false);
+  const [updateNotice, setUpdateNotice] = React.useState<string | null>(null);
+  const canManageProject =
     currentUserRole === "project_owner" || currentUserRole === "project_admin";
+  const canInvite = canManageProject;
+
+  React.useEffect(() => {
+    if (!updateNotice) return;
+    const timer = window.setTimeout(() => {
+      setUpdateNotice(null);
+    }, 4000);
+    return () => window.clearTimeout(timer);
+  }, [updateNotice]);
 
   const handleInviteClick = () => {
     if (onInviteClick) {
@@ -126,7 +141,20 @@ export function ProjectHeader({
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2 self-start">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 self-start">
+          {canManageProject && (
+            <Button
+              type="button"
+              variant="outline"
+              size="default"
+              onClick={() => setEditOpen(true)}
+              className="h-9 gap-1.5 px-3 text-xs font-medium"
+            >
+              <RiEditLine className="size-3.5" aria-hidden="true" />
+              <span>Edit Project</span>
+            </Button>
+          )}
+
           {canInvite && (
             <motion.div
               whileHover={{ y: -1 }}
@@ -148,9 +176,35 @@ export function ProjectHeader({
           <ProjectSettingsMenu
             projectId={project.id}
             currentUserRole={currentUserRole}
+            onEditClick={
+              canManageProject ? () => setEditOpen(true) : undefined
+            }
           />
         </div>
       </div>
+
+      {updateNotice && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary/8 px-4 py-2.5 text-xs font-medium text-foreground"
+        >
+          <div className="flex items-center gap-2">
+            <RiCheckboxCircleLine
+              className="size-4 shrink-0 text-primary"
+              aria-hidden="true"
+            />
+            <span>{updateNotice}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setUpdateNotice(null)}
+            aria-label="Dismiss notification"
+            className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-background/60 hover:text-foreground"
+          >
+            <RiCloseLine className="size-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
       {canInvite && !onInviteClick && (
         <InviteMemberDialog
@@ -158,6 +212,17 @@ export function ProjectHeader({
           projectTitle={project.title}
           open={inviteOpen}
           onOpenChange={setInviteOpen}
+        />
+      )}
+
+      {canManageProject && (
+        <EditProjectDialog
+          project={project}
+          open={editOpen}
+          onOpenChange={setEditOpen}
+          onUpdated={(title) =>
+            setUpdateNotice(`Project "${title}" updated successfully.`)
+          }
         />
       )}
     </motion.section>

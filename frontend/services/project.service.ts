@@ -1,6 +1,10 @@
 import { apiRequest } from "@/lib/api-client";
-import type { CreateProjectFormInput } from "@/schemas/project.schema";
 import type {
+  CreateProjectFormInput,
+  UpdateProjectFormInput,
+} from "@/schemas/project.schema";
+import type {
+  ActivityFeedItem,
   ProjectDetails,
   ProjectMemberDetail,
   ProjectTaskItem,
@@ -21,6 +25,11 @@ export const projectService = {
 
   getProjectTasks: (projectId: string) =>
     apiRequest<ProjectTaskItem[]>(`/api/v1/projects/${projectId}/tasks`, {
+      method: "GET",
+    }),
+
+  getProjectActivity: (projectId: string) =>
+    apiRequest<ActivityFeedItem[]>(`/api/v1/projects/${projectId}/activity`, {
       method: "GET",
     }),
 
@@ -64,6 +73,23 @@ export const projectService = {
       body: {
         title: payload.title,
         ...(payload.description ? { description: payload.description } : {}),
+      },
+    }),
+
+  updateProject: (projectId: string, payload: UpdateProjectFormInput) =>
+    apiRequest<Omit<UserProjectItem, "role">>(`/api/v1/projects/${projectId}`, {
+      method: "PATCH",
+      body: {
+        title: payload.title,
+        description:
+          payload.description && payload.description.length > 0
+            ? payload.description
+            : null,
+        status: payload.status,
+        dueDate:
+          payload.dueDate && payload.dueDate.length > 0
+            ? payload.dueDate
+            : null,
       },
     }),
 

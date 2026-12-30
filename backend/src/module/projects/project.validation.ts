@@ -34,9 +34,12 @@ export const updateProjectSchema = z
     status: projectStatusSchema.optional(),
     dueDate: projectDueDateSchema.nullable().optional(),
   })
-  .refine((data) => Object.keys(data).length > 0, {
-    message: "At least one field must be provided",
-  });
+  .refine(
+    (data) => Object.values(data).some((value) => value !== undefined),
+    {
+      message: "At least one field must be provided",
+    },
+  );
 
 export const projectIdParamSchema = z.object({
   projectId: z.uuid("Invalid project ID"),

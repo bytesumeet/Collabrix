@@ -1,10 +1,11 @@
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { db } from "../../db";
 import { projectsTable } from "../../db/schema/project.schema";
 import { projectMembersTable } from "../../db/schema/projectMember.schema";
 import { usersTable } from "../../db/schema/user.schema";
 import { PROJECT_ROLE, STATUS_CODES } from "../../constants";
 import { ApiError } from "../../utils/apiError.util";
+import { queryProjectActivityFeed } from "./activityFeed.helper";
 import type { CreateProjectInput, UpdateProjectInput } from "./project.validation";
 
 type DbExecutor = Pick<typeof db, "update">;
@@ -77,30 +78,72 @@ export async function updateProjectService(
     throw new ApiError(STATUS_CODES.NOT_FOUND, "Project not found");
   }
 
-  if (existingProject.ownedBy !== userId) {
-    throw new ApiError(STATUS_CODES.FORBIDDEN, "Only the project owner can update project details");
+  const [membership] = await db
+    .select({ role: projectMembersTable.role })
+    .from(projectMembersTable)
+    .where(
+      and(
+        eq(projectMembersTable.projectId, projectId),
+        eq(projectMembersTable.userId, userId),
+      ),
+    )
+    .limit(1);
+
+  if (!membership) {
+    throw new ApiError(
+      STATUS_CODES.FORBIDDEN,
+      "You are not a member of this project",
+    );
   }
 
-  const [updatedProject] = await db
-    .update(projectsTable)
-    .set({
-      ...payload,
-      lastActivityAt: new Date(),
-    })
-    .where(eq(projectsTable.id, projectId))
-    .returning({
-      id: projectsTable.id,
-      title: projectsTable.title,
-      description: projectsTable.description,
-      ownedBy: projectsTable.ownedBy,
-      status: projectsTable.status,
-      dueDate: projectsTable.dueDate,
-      lastActivityAt: projectsTable.lastActivityAt,
-      createdAt: projectsTable.createdAt,
-      updatedAt: projectsTable.updatedAt,
-    });
+  if (
+    membership.role !== PROJECT_ROLE.OWNER &&
+    membership.role !== PROJECT_ROLE.ADMIN
+  ) {
+    throw new ApiError(
+      STATUS_CODES.FORBIDDEN,
+      "Only project owners and admins can update project details",
+    );
+  }
 
-  return updatedProject;
+  const updateData: Partial<UpdateProjectInput> = {};
+  if (payload.title !== undefined) updateData.title = payload.title;
+  if (payload.description !== undefined) {
+    updateData.description = payload.description;
+  }
+  if (payload.status !== undefined) updateData.status = payload.status;
+  if (payload.dueDate !== undefined) updateData.dueDate = payload.dueDate;
+
+  if (Object.keys(updateData).length === 0) {
+    throw new ApiError(
+      STATUS_CODES.BAD_REQUEST,
+      "At least one field must be provided",
+    );
+  }
+
+  return db.transaction(async (tx) => {
+    const [updatedProject] = await tx
+      .update(projectsTable)
+      .set({
+        ...updateData,
+        updatedAt: new Date(),
+      })
+      .where(eq(projectsTable.id, projectId))
+      .returning({
+        id: projectsTable.id,
+        title: projectsTable.title,
+        description: projectsTable.description,
+        ownedBy: projectsTable.ownedBy,
+        status: projectsTable.status,
+        dueDate: projectsTable.dueDate,
+        lastActivityAt: projectsTable.lastActivityAt,
+        createdAt: projectsTable.createdAt,
+        updatedAt: projectsTable.updatedAt,
+      });
+
+    await touchProjectActivity(tx, projectId);
+    return updatedProject;
+  });
 }
 
 export async function getProjectByIdService(projectId: string, userId: string) {
@@ -199,4 +242,39 @@ export async function deleteProjectService(projectId: string, userId: string) {
     });
 
   return deletedProject;
+}
+
+export async function getProjectActivityService(
+  projectId: string,
+  userId: string,
+) {
+  const [project] = await db
+    .select({ id: projectsTable.id })
+    .from(projectsTable)
+    .where(eq(projectsTable.id, projectId))
+    .limit(1);
+
+  if (!project) {
+    throw new ApiError(STATUS_CODES.NOT_FOUND, "Project not found");
+  }
+
+  const [membership] = await db
+    .select({ id: projectMembersTable.id })
+    .from(projectMembersTable)
+    .where(
+      and(
+        eq(projectMembersTable.projectId, projectId),
+        eq(projectMembersTable.userId, userId),
+      ),
+    )
+    .limit(1);
+
+  if (!membership) {
+    throw new ApiError(
+      STATUS_CODES.FORBIDDEN,
+      "You are not a member of this project",
+    );
+  }
+
+  return queryProjectActivityFeed(projectId);
 }

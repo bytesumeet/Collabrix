@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import {
   RiDeleteBinLine,
+  RiEditLine,
   RiLoader4Line,
   RiMore2Fill,
   RiSettings3Line,
@@ -18,11 +19,13 @@ import type { ProjectRole } from "@/types/dashboard";
 interface ProjectSettingsMenuProps {
   projectId: string;
   currentUserRole?: ProjectRole;
+  onEditClick?: () => void;
 }
 
 export function ProjectSettingsMenu({
   projectId,
   currentUserRole,
+  onEditClick,
 }: ProjectSettingsMenuProps) {
   const [open, setOpen] = React.useState(false);
   const [confirmingDelete, setConfirmingDelete] = React.useState(false);
@@ -98,6 +101,24 @@ export function ProjectSettingsMenu({
             transition={{ duration: 0.16, ease: EASE_OUT_EXPO }}
             className="absolute right-0 z-40 mt-2 w-56 origin-top-right rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-lg"
           >
+            {onEditClick && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  closeMenu();
+                  onEditClick();
+                }}
+                className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+              >
+                <RiEditLine
+                  className="size-4 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <span>Edit Project</span>
+              </button>
+            )}
+
             <Link
               href={`/projects/${projectId}?tab=settings`}
               role="menuitem"

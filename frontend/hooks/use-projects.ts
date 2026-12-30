@@ -5,7 +5,10 @@ import {
   DASHBOARD_OVERVIEW_QUERY_KEY,
   USER_PROJECTS_QUERY_KEY,
 } from "@/hooks/use-dashboard";
-import type { CreateProjectFormInput } from "@/schemas/project.schema";
+import type {
+  CreateProjectFormInput,
+  UpdateProjectFormInput,
+} from "@/schemas/project.schema";
 import { projectService } from "@/services/project.service";
 import type { UpdatableProjectRole } from "@/types/dashboard";
 
@@ -17,6 +20,9 @@ export const projectTasksQueryKey = (projectId: string) =>
 
 export const projectMembersQueryKey = (projectId: string) =>
   ["projects", projectId, "members"] as const;
+
+export const projectActivityQueryKey = (projectId: string) =>
+  ["projects", projectId, "activity"] as const;
 
 export function useProjects(enabled = true) {
   return useQuery({
@@ -56,6 +62,17 @@ export function useProjectMembers(projectId: string | null, enabled = true) {
     queryKey: projectMembersQueryKey(projectId ?? ""),
     queryFn: async () => {
       const response = await projectService.getProjectMembers(projectId!);
+      return response.data;
+    },
+    enabled: Boolean(projectId) && enabled,
+  });
+}
+
+export function useProjectActivity(projectId: string | null, enabled = true) {
+  return useQuery({
+    queryKey: projectActivityQueryKey(projectId ?? ""),
+    queryFn: async () => {
+      const response = await projectService.getProjectActivity(projectId!);
       return response.data;
     },
     enabled: Boolean(projectId) && enabled,
@@ -113,6 +130,26 @@ export function useCreateProject() {
       projectService.createProject(payload),
     onSuccess: async () => {
       await Promise.all([
+        queryClient.invalidateQueries({ queryKey: USER_PROJECTS_QUERY_KEY }),
+        queryClient.invalidateQueries({
+          queryKey: DASHBOARD_OVERVIEW_QUERY_KEY,
+        }),
+      ]);
+    },
+  });
+}
+
+export function useUpdateProject(projectId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (payload: UpdateProjectFormInput) =>
+      projectService.updateProject(projectId, payload),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: projectDetailsQueryKey(projectId),
+        }),
         queryClient.invalidateQueries({ queryKey: USER_PROJECTS_QUERY_KEY }),
         queryClient.invalidateQueries({
           queryKey: DASHBOARD_OVERVIEW_QUERY_KEY,
