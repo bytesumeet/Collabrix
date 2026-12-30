@@ -111,22 +111,25 @@ export function HeroSection() {
               className="mb-5 inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-xs font-medium text-muted-foreground shadow-2xs"
             >
               <span className="size-2 rounded-full bg-primary" />
-              <span>Workspace for modern product teams</span>
+              <span>
+                Plan projects. Collaborate with your team. Submit work. Get it
+                approved.
+              </span>
             </motion.div>
 
             <motion.h1
               variants={fadeUpVariants}
               className="font-heading text-4xl font-semibold tracking-tight text-foreground sm:text-5xl lg:text-[3.25rem] lg:leading-[1.1]"
             >
-              Bring your team, projects and ideas together.
+              Everything your team needs to get work done.
             </motion.h1>
 
             <motion.p
               variants={fadeUpVariants}
               className="mt-5 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg"
             >
-              Plan projects, organize tasks and collaborate with your team in
-              one workspace designed to keep everyone moving forward.
+              Plan projects, manage tasks, collaborate through discussions, and
+              streamline work submissions and approvals — all in one place.
             </motion.p>
 
             <motion.div
@@ -144,7 +147,7 @@ export function HeroSection() {
                 )}
               >
                 <span>
-                  {currentUser ? "Go to Dashboard" : "Get Started Free"}
+                  {currentUser ? "Go to Dashboard" : "Get Started"}
                 </span>
                 <RiArrowRightLine
                   className="size-4 transition-transform duration-200 group-hover:translate-x-0.5"
@@ -174,17 +177,17 @@ export function HeroSection() {
                   className="size-3.5 text-primary"
                   aria-hidden="true"
                 />
-                Structured project boards
+                Written work submissions &amp; approvals
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <RiTeamLine
                   className="size-3.5 text-primary"
                   aria-hidden="true"
                 />
-                Role-based team invites
+                Role-based access &amp; ⌘K search
               </span>
               <span className="inline-flex items-center gap-1.5 font-mono">
-                100% synced
+                Live notifications
               </span>
             </motion.div>
           </motion.div>

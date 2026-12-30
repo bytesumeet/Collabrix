@@ -27,6 +27,7 @@ interface SampleTask {
   title: string;
   status: Exclude<TaskStatus, "All">;
   priority: "High" | "Medium" | "Low";
+  submission?: "Approved" | "Pending Review" | "Changes Requested";
   assignee: { initials: string; name: string };
   dueDate: string;
 }
@@ -44,6 +45,7 @@ const SAMPLE_TASKS: SampleTask[] = [
     title: "Finalize workspace navigation architecture",
     status: "Done",
     priority: "High",
+    submission: "Approved",
     assignee: { initials: "AR", name: "Aarav Rao" },
     dueDate: "Oct 16",
   },
@@ -52,6 +54,7 @@ const SAMPLE_TASKS: SampleTask[] = [
     title: "Design project invitation email templates",
     status: "In Progress",
     priority: "High",
+    submission: "Pending Review",
     assignee: { initials: "ML", name: "Maya Lin" },
     dueDate: "Oct 21",
   },
@@ -60,6 +63,7 @@ const SAMPLE_TASKS: SampleTask[] = [
     title: "Build task filtering and deadline indicators",
     status: "In Progress",
     priority: "Medium",
+    submission: "Changes Requested",
     assignee: { initials: "DK", name: "Devon King" },
     dueDate: "Oct 23",
   },
@@ -112,9 +116,9 @@ export function ProductShowcaseSection() {
               A clear view of every project, task, and teammate.
             </h2>
             <p className="mt-3 text-base leading-relaxed text-muted-foreground">
-              Collabrix brings project overview, member management, and task
-              tracking into one calm, structured interface built for daily team
-              execution.
+              Collabrix brings project overview, member roles, task discussions,
+              activity timelines, work submissions, notifications, and ⌘K
+              search into one structured interface.
             </p>
           </div>
 
@@ -150,9 +154,18 @@ export function ProductShowcaseSection() {
               </div>
             </div>
 
-            <span className="rounded-md border border-border bg-background px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
-              Preview Mode (Sample Workspace)
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="hidden rounded-md border border-border bg-background px-2 py-0.5 font-mono text-[10px] text-muted-foreground sm:inline-flex">
+                ⌘K Search
+              </span>
+              <span className="hidden items-center gap-1.5 rounded-md border border-border bg-background px-2 py-0.5 font-mono text-[10px] text-muted-foreground sm:inline-flex">
+                <span className="size-1.5 rounded-full bg-primary" />
+                3 unread
+              </span>
+              <span className="rounded-md border border-border bg-background px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
+                Preview Mode (Sample Workspace)
+              </span>
+            </div>
           </div>
 
           {/* Main Preview Grid */}
@@ -374,6 +387,24 @@ export function ProductShowcaseSection() {
                               />
                               Due {task.dueDate}
                             </span>
+                            {task.submission && (
+                              <>
+                                <span>·</span>
+                                <span
+                                  className={cn(
+                                    "font-mono text-[10px] font-medium",
+                                    task.submission === "Approved" &&
+                                      "text-emerald-600 dark:text-emerald-400",
+                                    task.submission === "Pending Review" &&
+                                      "text-amber-600 dark:text-amber-400",
+                                    task.submission === "Changes Requested" &&
+                                      "text-destructive"
+                                  )}
+                                >
+                                  {task.submission}
+                                </span>
+                              </>
+                            )}
                           </div>
                         </div>
                       </div>

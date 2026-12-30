@@ -3,9 +3,10 @@
 import { motion } from "motion/react";
 import {
   RiAddBoxLine,
-  RiBarChartBoxLine,
+  RiChat3Line,
+  RiCheckDoubleLine,
   RiListCheck2,
-  RiMailSendLine,
+  RiSendPlane2Line,
 } from "@remixicon/react";
 import {
   EASE_OUT_EXPO,
@@ -15,35 +16,48 @@ import {
   fadeUpVariants,
   staggerContainerVariants,
 } from "@/components/landing/motion-primitives";
+import { cn } from "@/lib/utils";
 
 const WORKFLOW_STEPS = [
   {
     step: "01",
-    title: "Create a project.",
+    title: "Create",
     description:
-      "Set up a dedicated workspace for your initiative with a clear scope and timeline.",
+      "Create a project, invite teammates by role, and outline the work ahead.",
     icon: RiAddBoxLine,
+    featured: false,
   },
   {
     step: "02",
-    title: "Invite your team.",
+    title: "Assign",
     description:
-      "Send project invitations and bring designers, engineers, and stakeholders together.",
-    icon: RiMailSendLine,
+      "Break initiatives into tasks with priorities, due dates, and clear assignees.",
+    icon: RiListCheck2,
+    featured: false,
   },
   {
     step: "03",
-    title: "Assign and organize tasks.",
+    title: "Collaborate",
     description:
-      "Break milestones into manageable tasks, set due dates, and assign clear owners.",
-    icon: RiListCheck2,
+      "Discuss details in task comments, follow activity timelines, and stay notified.",
+    icon: RiChat3Line,
+    featured: false,
   },
   {
     step: "04",
-    title: "Track progress and collaborate.",
+    title: "Submit",
     description:
-      "Monitor completion rates, spot bottlenecks early, and celebrate shipped work.",
-    icon: RiBarChartBoxLine,
+      "Assignees submit written work summaries directly on the task for review.",
+    icon: RiSendPlane2Line,
+    featured: true,
+  },
+  {
+    step: "05",
+    title: "Approve",
+    description:
+      "Owners or Admins approve work or request changes—unlocking task completion.",
+    icon: RiCheckDoubleLine,
+    featured: true,
   },
 ];
 
@@ -51,7 +65,7 @@ export function HowItWorksSection() {
   return (
     <section
       id="how-it-works"
-      className="scroll-mt-16 border-b border-border/60 bg-muted/30 py-20 sm:py-24"
+      className="scroll-mt-16 border-b border-border/60 bg-background py-20 sm:py-24"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <FadeUp className="mx-auto max-w-2xl text-center">
@@ -59,11 +73,11 @@ export function HowItWorksSection() {
             How It Works
           </p>
           <h2 className="mt-2 font-heading text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
-            From idea to execution, together.
+            Create → Assign → Collaborate → Submit → Approve
           </h2>
           <p className="mt-3 text-base leading-relaxed text-muted-foreground">
-            Get your workspace running in minutes with a workflow designed for
-            clarity and momentum.
+            A structured five-stage workflow that keeps every task moving from
+            kickoff to verified completion.
           </p>
         </FadeUp>
 
@@ -75,7 +89,7 @@ export function HowItWorksSection() {
             whileInView={{ scaleX: 1 }}
             viewport={VIEWPORT_ONCE}
             transition={{ duration: 0.75, delay: 0.15, ease: EASE_OUT_EXPO }}
-            className="pointer-events-none absolute top-10 right-12 left-12 hidden h-px origin-left bg-border lg:block"
+            className="pointer-events-none absolute top-10 right-10 left-10 hidden h-px origin-left bg-border lg:block"
           />
 
           <motion.ol
@@ -83,7 +97,7 @@ export function HowItWorksSection() {
             initial="hidden"
             whileInView="visible"
             viewport={VIEWPORT_ONCE}
-            className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4"
+            className="grid gap-5 sm:grid-cols-2 lg:grid-cols-5"
           >
             {WORKFLOW_STEPS.map((item) => {
               const Icon = item.icon;
@@ -93,14 +107,33 @@ export function HowItWorksSection() {
                   variants={fadeUpVariants}
                   whileHover={{ y: -3 }}
                   transition={SPRING_SNAPPY}
-                  className="group relative flex flex-col rounded-2xl border border-border bg-card p-6 shadow-2xs transition-[border-color,box-shadow] duration-200 hover:border-primary/35 hover:shadow-sm"
+                  className={cn(
+                    "group relative flex flex-col rounded-2xl border bg-card p-5 shadow-2xs transition-[border-color,box-shadow] duration-200 hover:shadow-sm",
+                    item.featured
+                      ? "border-primary/40 bg-primary/[0.03] hover:border-primary/65"
+                      : "border-border hover:border-primary/35"
+                  )}
                 >
                   <div className="flex items-center justify-between">
-                    <div className="relative z-10 flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-xs transition-transform duration-200 group-hover:scale-105">
+                    <div
+                      className={cn(
+                        "relative z-10 flex size-10 items-center justify-center rounded-xl shadow-xs transition-transform duration-200 group-hover:scale-105",
+                        item.featured
+                          ? "bg-primary text-primary-foreground"
+                          : "border border-border bg-muted text-foreground group-hover:bg-primary group-hover:text-primary-foreground"
+                      )}
+                    >
                       <Icon className="size-5" aria-hidden="true" />
                     </div>
-                    <span className="font-mono text-xs font-semibold text-muted-foreground">
-                      STEP {item.step}
+                    <span
+                      className={cn(
+                        "font-mono text-xs font-semibold",
+                        item.featured
+                          ? "text-primary"
+                          : "text-muted-foreground"
+                      )}
+                    >
+                      {item.step}
                     </span>
                   </div>
 

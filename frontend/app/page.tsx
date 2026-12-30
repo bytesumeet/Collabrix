@@ -6,6 +6,7 @@ import { HowItWorksSection } from "@/components/landing/how-it-works-section";
 import { MotionProvider } from "@/components/landing/motion-primitives";
 import { Navbar } from "@/components/landing/navbar";
 import { ProductShowcaseSection } from "@/components/landing/product-showcase-section";
+import { SubmissionWorkflowSection } from "@/components/landing/submission-workflow-section";
 
 export default function Home() {
   return (
@@ -15,6 +16,7 @@ export default function Home() {
         <main className="flex-1">
           <HeroSection />
           <FeaturesSection />
+          <SubmissionWorkflowSection />
           <HowItWorksSection />
           <ProductShowcaseSection />
           <CtaSection />
