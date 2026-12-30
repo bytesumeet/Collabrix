@@ -1,0 +1,125 @@
+"use client";
+
+import { motion } from "motion/react";
+import {
+  RiCalendarLine,
+  RiCheckboxBlankCircleLine,
+  RiCheckboxCircleFill,
+  RiFolder3Line,
+} from "@remixicon/react";
+import { SPRING_SNAPPY } from "@/components/landing/motion-primitives";
+import type {
+  DashboardTaskItem,
+  TaskPriority,
+  TaskStatus,
+} from "@/types/dashboard";
+import { cn } from "@/lib/utils";
+
+const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
+  todo: "To Do",
+  in_progress: "In Progress",
+  completed: "Completed",
+};
+
+const TASK_PRIORITY_LABELS: Record<TaskPriority, string> = {
+  low: "Low",
+  medium: "Medium",
+  high: "High",
+};
+
+function formatDueDate(value: string | null): string | null {
+  if (!value) return null;
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(parsed);
+}
+
+interface AssignedTaskCardProps {
+  task: DashboardTaskItem;
+}
+
+export function AssignedTaskCard({ task }: AssignedTaskCardProps) {
+  const formattedDueDate = formatDueDate(task.dueDate);
+  const isCompleted = task.status === "completed";
+
+  return (
+    <motion.article
+      whileHover={{ y: -1.5 }}
+      transition={SPRING_SNAPPY}
+      className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-background/60 p-3.5 transition-[border-color,box-shadow] duration-200 hover:border-primary/35 hover:shadow-2xs sm:flex-row sm:items-center"
+    >
+      <div className="flex min-w-0 items-start gap-3 sm:items-center">
+        {isCompleted ? (
+          <RiCheckboxCircleFill
+            className="mt-0.5 size-4 shrink-0 text-primary sm:mt-0"
+            aria-hidden="true"
+          />
+        ) : (
+          <RiCheckboxBlankCircleLine
+            className="mt-0.5 size-4 shrink-0 text-muted-foreground sm:mt-0"
+            aria-hidden="true"
+          />
+        )}
+
+        <div className="min-w-0">
+          <h3
+            className={cn(
+              "truncate text-sm font-medium",
+              isCompleted
+                ? "text-muted-foreground line-through"
+                : "text-foreground"
+            )}
+          >
+            {task.title}
+          </h3>
+          <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1">
+              <RiFolder3Line className="size-3.5" aria-hidden="true" />
+              <span className="truncate">{task.project.title}</span>
+            </span>
+            {formattedDueDate && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="inline-flex items-center gap-1 font-mono text-[11px]">
+                  <RiCalendarLine className="size-3.5" aria-hidden="true" />
+                  <span>Due {formattedDueDate}</span>
+                </span>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="flex shrink-0 items-center gap-2 self-end sm:self-center">
+        <span
+          className={cn(
+            "rounded-md px-2 py-0.5 text-[11px] font-medium",
+            task.priority === "high" &&
+              "border border-primary/25 bg-primary/10 text-primary",
+            task.priority === "medium" &&
+              "bg-secondary text-secondary-foreground",
+            task.priority === "low" && "bg-muted text-muted-foreground"
+          )}
+        >
+          {TASK_PRIORITY_LABELS[task.priority]}
+        </span>
+
+        <span
+          className={cn(
+            "rounded-md px-2 py-0.5 text-[11px] font-medium",
+            task.status === "completed" && "bg-primary/12 text-primary",
+            task.status === "in_progress" &&
+              "bg-secondary text-secondary-foreground",
+            task.status === "todo" && "bg-muted text-muted-foreground"
+          )}
+        >
+          {TASK_STATUS_LABELS[task.status]}
+        </span>
+      </div>
+    </motion.article>
+  );
+}

@@ -1,0 +1,65 @@
+"use client";
+
+import * as React from "react";
+import { useRouter } from "next/navigation";
+import { RiLoader4Line } from "@remixicon/react";
+import { CollabrixLogo } from "@/components/landing/collabrix-logo";
+import { MotionProvider } from "@/components/landing/motion-primitives";
+import { DashboardHeader } from "@/components/dashboard/dashboard-header";
+import { MobileSidebar } from "@/components/dashboard/mobile-sidebar";
+import { Sidebar } from "@/components/dashboard/sidebar";
+import { useCurrentUser } from "@/hooks/use-auth";
+
+export function DashboardLayout({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
+  const { data: user, isPending, isError } = useCurrentUser();
+  const [sidebarCollapsed, setSidebarCollapsed] = React.useState(false);
+  const [mobileOpen, setMobileOpen] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!isPending && (isError || !user)) {
+      router.replace("/sign-in");
+    }
+  }, [isPending, isError, user, router]);
+
+  if (isPending || isError || !user) {
+    return (
+      <div className="marketing-theme flex min-h-screen flex-col items-center justify-center gap-4 bg-background text-foreground">
+        <CollabrixLogo />
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <RiLoader4Line className="size-4 animate-spin text-primary" aria-hidden="true" />
+          <span>
+            {isPending
+              ? "Verifying your session..."
+              : "Redirecting to sign in..."}
+          </span>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <MotionProvider>
+      <div className="marketing-theme flex min-h-screen bg-background text-foreground">
+        <Sidebar collapsed={sidebarCollapsed} />
+        <MobileSidebar
+          open={mobileOpen}
+          onClose={() => setMobileOpen(false)}
+        />
+
+        <div className="flex min-w-0 flex-1 flex-col">
+          <DashboardHeader
+            user={user}
+            collapsed={sidebarCollapsed}
+            onToggleSidebar={() => setSidebarCollapsed((prev) => !prev)}
+            onOpenMobileSidebar={() => setMobileOpen(true)}
+          />
+
+          <main className="flex-1 p-4 sm:p-6 lg:p-8">
+            <div className="mx-auto w-full max-w-6xl">{children}</div>
+          </main>
+        </div>
+      </div>
+    </MotionProvider>
+  );
+}
