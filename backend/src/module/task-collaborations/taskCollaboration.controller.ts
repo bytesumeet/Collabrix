@@ -2,7 +2,7 @@ import type { Context } from "hono";
 import { STATUS_CODES } from "../../constants";
 import type { AppEnv } from "../../types/hono";
 import { ApiResponse } from "../../utils/apiResponse.util";
-import { taskIdParamSchema } from "./task.validation";
+import { taskIdParamSchema } from "../tasks/task.validation";
 import {
   createTaskCommentSchema,
   parseValidatedBody,

@@ -1,5 +1,5 @@
 import { and, asc, eq } from "drizzle-orm";
-import { PROJECT_ROLE, STATUS_CODES } from "../../constants";
+import { NOTIFICATION_TYPE, PROJECT_ROLE, STATUS_CODES } from "../../constants";
 import { db } from "../../db";
 import { projectMembersTable } from "../../db/schema/projectMember.schema";
 import { tasksTable } from "../../db/schema/task.schema";
@@ -7,6 +7,7 @@ import { taskActivitiesTable } from "../../db/schema/taskActivity.schema";
 import { taskCommentsTable } from "../../db/schema/taskComment.schema";
 import { usersTable } from "../../db/schema/user.schema";
 import { ApiError } from "../../utils/apiError.util";
+import { createNotifications } from "../notifications/notification.service";
 import { touchProjectActivity } from "../projects/project.service";
 
 async function assertProjectTaskMember(
@@ -96,6 +97,16 @@ export async function createTaskCommentService({
 }) {
   await assertProjectTaskMember(projectId, taskId, authorId);
 
+  const [taskInfo] = await db
+    .select({
+      title: tasksTable.title,
+      assignedTo: tasksTable.assignedTo,
+      createdBy: tasksTable.createdBy,
+    })
+    .from(tasksTable)
+    .where(and(eq(tasksTable.id, taskId), eq(tasksTable.projectId, projectId)))
+    .limit(1);
+
   const created = await db.transaction(async (tx) => {
     const [comment] = await tx
       .insert(taskCommentsTable)
@@ -115,6 +126,25 @@ export async function createTaskCommentService({
         createdAt: taskCommentsTable.createdAt,
         updatedAt: taskCommentsTable.updatedAt,
       });
+
+    if (taskInfo) {
+      const recipientSet = new Set<string>();
+      if (taskInfo.assignedTo) recipientSet.add(taskInfo.assignedTo);
+      if (taskInfo.createdBy) recipientSet.add(taskInfo.createdBy);
+
+      await createNotifications(
+        tx,
+        Array.from(recipientSet).map((recipientId) => ({
+          recipientId,
+          actorId: authorId,
+          type: NOTIFICATION_TYPE.TASK_COMMENT_ADDED,
+          title: "New Task Comment",
+          message: `New comment on "${taskInfo.title}".`,
+          projectId,
+          taskId,
+        })),
+      );
+    }
 
     await touchProjectActivity(tx, projectId);
     return comment;
