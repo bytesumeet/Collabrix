@@ -8,6 +8,7 @@ import { projectInvitationRouter } from "./module/project-invitation/projectInvi
 import { myTasksRouter, taskRouter } from "./module/tasks/task.route";
 import { dashboardRouter } from "./module/dashboard/dashboard.route";
 import { notificationRouter } from "./module/notifications/notification.route";
+import { realtimeRouter } from "./module/realtime/realtime.route";
 import { searchRouter } from "./module/search/search.route";
 import { ApiError } from "./utils/apiError.util";
 import { ApiResponse } from "./utils/apiResponse.util";
@@ -73,6 +74,7 @@ app.route("/api/v1/projects", taskRouter);
 app.route("/api/v1/tasks", myTasksRouter);
 app.route("/api/v1/dashboard", dashboardRouter);
 app.route("/api/v1/notifications", notificationRouter);
+app.route("/api/v1/realtime", realtimeRouter);
 app.route("/api/v1/search", searchRouter);
 app.route("/api/v1", projectInvitationRouter);
 export default app;

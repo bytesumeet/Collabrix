@@ -13,6 +13,7 @@ import { db } from "../../db";
 import { APP_URL, JWT_ACCESS_TOKEN_SECRET, JWT_REFRESH_TOKEN_SECRET } from "../../config/env";
 import { ApiError } from "../../utils/apiError.util";
 import sendEmail from "../../service/email.service";
+import { realtimeHub } from "../realtime/realtime.hub";
 import type {
   ChangePasswordInput,
   ForgotPasswordInput,
@@ -186,6 +187,7 @@ export async function loginUserService({ email, password }: LoginUserInput) {
 
 export async function logoutUserService(userId: string) {
   await db.update(usersTable).set({ refreshToken: null }).where(eq(usersTable.id, userId));
+  realtimeHub.disconnectUser(userId);
 }
 
 export async function refreshAccessTokenService(incomingRefreshToken: string) {
@@ -405,6 +407,8 @@ export async function changePasswordService(
       refreshToken: null,
     })
     .where(eq(usersTable.id, user.id));
+
+  realtimeHub.disconnectUser(user.id);
 }
 
 export async function updateUserProfileService(

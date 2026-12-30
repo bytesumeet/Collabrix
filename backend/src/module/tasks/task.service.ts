@@ -19,8 +19,13 @@ import {
   type TaskSubmissionStatus,
 } from "../../constants";
 import { ApiError } from "../../utils/apiError.util";
-import { createNotification, createNotifications } from "../notifications/notification.service";
+import {
+  createNotification,
+  createNotifications,
+  emitNotificationsCreated,
+} from "../notifications/notification.service";
 import { touchProjectActivity } from "../projects/project.service";
+import { realtimeHub } from "../realtime/realtime.hub";
 
 export interface CreateTaskServiceInput {
   projectId: string;
@@ -93,56 +98,75 @@ export async function createTaskService({
     }
   }
 
-  return db.transaction(async (tx) => {
-    const [task] = await tx
-      .insert(tasksTable)
-      .values({
-        projectId,
-        title,
-        description: description ?? null,
-        status: TASK_STATUS.TODO,
-        priority: priority ?? TASK_PRIORITY.MEDIUM,
-        assignedTo: assignedTo ?? null,
-        createdBy: requesterId,
-        dueDate: dueDate ?? null,
-      })
-      .returning({
-        id: tasksTable.id,
-        projectId: tasksTable.projectId,
-        title: tasksTable.title,
-        description: tasksTable.description,
-        status: tasksTable.status,
-        priority: tasksTable.priority,
-        assignedTo: tasksTable.assignedTo,
-        createdBy: tasksTable.createdBy,
-        dueDate: tasksTable.dueDate,
-        createdAt: tasksTable.createdAt,
-        updatedAt: tasksTable.updatedAt,
-      });
+  const { createdTask, createdNotification } = await db.transaction(
+    async (tx) => {
+      const [task] = await tx
+        .insert(tasksTable)
+        .values({
+          projectId,
+          title,
+          description: description ?? null,
+          status: TASK_STATUS.TODO,
+          priority: priority ?? TASK_PRIORITY.MEDIUM,
+          assignedTo: assignedTo ?? null,
+          createdBy: requesterId,
+          dueDate: dueDate ?? null,
+        })
+        .returning({
+          id: tasksTable.id,
+          projectId: tasksTable.projectId,
+          title: tasksTable.title,
+          description: tasksTable.description,
+          status: tasksTable.status,
+          priority: tasksTable.priority,
+          assignedTo: tasksTable.assignedTo,
+          createdBy: tasksTable.createdBy,
+          dueDate: tasksTable.dueDate,
+          createdAt: tasksTable.createdAt,
+          updatedAt: tasksTable.updatedAt,
+        });
 
-    await tx.insert(taskActivitiesTable).values({
-      taskId: task.id,
-      projectId,
-      actorId: requesterId,
-      eventType: TASK_ACTIVITY_EVENT.TASK_CREATED,
-      metadata: { title: task.title },
-    });
-
-    if (task.assignedTo) {
-      await createNotification(tx, {
-        recipientId: task.assignedTo,
-        actorId: requesterId,
-        type: NOTIFICATION_TYPE.TASK_ASSIGNED,
-        title: "New Task Assigned",
-        message: `You were assigned to "${task.title}".`,
-        projectId,
+      await tx.insert(taskActivitiesTable).values({
         taskId: task.id,
+        projectId,
+        actorId: requesterId,
+        eventType: TASK_ACTIVITY_EVENT.TASK_CREATED,
+        metadata: { title: task.title },
       });
-    }
 
-    await touchProjectActivity(tx, projectId);
-    return task;
+      let notif: { id: string; recipientId: string; type: string } | null =
+        null;
+      if (task.assignedTo) {
+        notif = await createNotification(tx, {
+          recipientId: task.assignedTo,
+          actorId: requesterId,
+          type: NOTIFICATION_TYPE.TASK_ASSIGNED,
+          title: "New Task Assigned",
+          message: `You were assigned to "${task.title}".`,
+          projectId,
+          taskId: task.id,
+        });
+      }
+
+      await touchProjectActivity(tx, projectId);
+      return { createdTask: task, createdNotification: notif };
+    },
+  );
+
+  void realtimeHub.emitToProject(projectId, "task:created", {
+    projectId,
+    taskId: createdTask.id,
   });
+  void realtimeHub.emitToProject(projectId, "activity:created", {
+    projectId,
+    taskId: createdTask.id,
+    eventType: TASK_ACTIVITY_EVENT.TASK_CREATED,
+  });
+  if (createdNotification) {
+    void emitNotificationsCreated([createdNotification]);
+  }
+
+  return createdTask;
 }
 
 async function attachLatestSubmissionStatus<T extends { id: string }>(
@@ -401,7 +425,8 @@ export async function updateTaskService({
     }
   }
 
-  return db.transaction(async (tx) => {
+  const { result, activityEventTypes, emittedNotifications } =
+    await db.transaction(async (tx) => {
     let latestSubmissionStatus: TaskSubmissionStatus | null = null;
 
     if (status === TASK_STATUS.COMPLETED) {
@@ -529,8 +554,14 @@ export async function updateTaskService({
       await tx.insert(taskActivitiesTable).values(activityRows);
     }
 
+    const emittedNotifications: Array<{
+      id: string;
+      recipientId: string;
+      type: string;
+    }> = [];
+
     if (assignedTo !== undefined && assignedTo !== task.assignedTo && assignedTo !== null) {
-      await createNotification(tx, {
+      const assignNotif = await createNotification(tx, {
         recipientId: assignedTo,
         actorId: requesterId,
         type: NOTIFICATION_TYPE.TASK_ASSIGNMENT_CHANGED,
@@ -539,6 +570,7 @@ export async function updateTaskService({
         projectId: task.projectId,
         taskId: task.id,
       });
+      if (assignNotif) emittedNotifications.push(assignNotif);
     }
 
     if (status !== undefined && status !== task.status) {
@@ -546,7 +578,7 @@ export async function updateTaskService({
       if (updatedTask.assignedTo) statusRecipients.add(updatedTask.assignedTo);
       if (updatedTask.createdBy) statusRecipients.add(updatedTask.createdBy);
 
-      await createNotifications(
+      const statusNotifs = await createNotifications(
         tx,
         Array.from(statusRecipients).map((recipientId) => ({
           recipientId,
@@ -558,14 +590,34 @@ export async function updateTaskService({
           taskId: task.id,
         })),
       );
+      emittedNotifications.push(...statusNotifs);
     }
 
     await touchProjectActivity(tx, task.projectId);
     return {
-      ...updatedTask,
-      latestSubmissionStatus,
+      result: {
+        ...updatedTask,
+        latestSubmissionStatus,
+      },
+      activityEventTypes: activityRows.map((row) => row.eventType),
+      emittedNotifications,
     };
   });
+
+  void realtimeHub.emitToProject(task.projectId, "task:updated", {
+    projectId: task.projectId,
+    taskId: task.id,
+  });
+  for (const eventType of activityEventTypes) {
+    void realtimeHub.emitToProject(task.projectId, "activity:created", {
+      projectId: task.projectId,
+      taskId: task.id,
+      eventType,
+    });
+  }
+  void emitNotificationsCreated(emittedNotifications);
+
+  return result;
 }
 
 export async function deleteTaskService(
@@ -621,8 +673,8 @@ export async function deleteTaskService(
     );
   }
 
-  return db.transaction(async (tx) => {
-    const [deletedTask] = await tx
+  const deletedTask = await db.transaction(async (tx) => {
+    const [deleted] = await tx
       .delete(tasksTable)
       .where(eq(tasksTable.id, task.id))
       .returning({
@@ -640,8 +692,17 @@ export async function deleteTaskService(
       });
 
     await touchProjectActivity(tx, task.projectId);
-    return deletedTask;
+    return deleted;
   });
+
+  if (deletedTask) {
+    void realtimeHub.emitToProject(task.projectId, "task:deleted", {
+      projectId: task.projectId,
+      taskId: deletedTask.id,
+    });
+  }
+
+  return deletedTask;
 }
 
 export async function getMyAssignedTasksService(requesterId: string) {

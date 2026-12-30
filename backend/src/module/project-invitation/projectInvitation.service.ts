@@ -16,8 +16,9 @@ import {
 import { APP_URL } from "../../config/env";
 import { ApiError } from "../../utils/apiError.util";
 import sendEmail from "../../service/email.service";
-import { createNotification } from "../notifications/notification.service";
+import { createNotification, emitNotificationsCreated } from "../notifications/notification.service";
 import { touchProjectActivity } from "../projects/project.service";
+import { realtimeHub } from "../realtime/realtime.hub";
 
 function isUniqueConstraintError(error: unknown): boolean {
   if (!error || typeof error !== "object") {
@@ -147,6 +148,12 @@ export async function createProjectInvitationService(
     updatedAt: Date;
   };
 
+  let invitationNotification: {
+    id: string;
+    recipientId: string;
+    type: string;
+  } | null = null;
+
   try {
     invitation = await db.transaction(async (tx) => {
       const [created] = await tx
@@ -171,7 +178,7 @@ export async function createProjectInvitationService(
           updatedAt: projectInvitationsTable.updatedAt,
         });
 
-      await createNotification(tx, {
+      invitationNotification = await createNotification(tx, {
         recipientId: targetUserId,
         actorId: requesterId,
         type: NOTIFICATION_TYPE.PROJECT_INVITATION_RECEIVED,
@@ -192,6 +199,10 @@ export async function createProjectInvitationService(
       );
     }
     throw error;
+  }
+
+  if (invitationNotification) {
+    void emitNotificationsCreated([invitationNotification]);
   }
 
   let emailSent = false;
@@ -604,7 +615,7 @@ export async function acceptProjectInvitationService(
     throw new ApiError(STATUS_CODES.BAD_REQUEST, "Invitation has expired");
   }
 
-  return db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx) => {
     const [updatedInvitation] = await tx
       .update(projectInvitationsTable)
       .set({ status: INVITATION_STATUS.ACCEPTED })
@@ -651,7 +662,7 @@ export async function acceptProjectInvitationService(
           updatedAt: projectMembersTable.updatedAt,
         });
 
-      await createNotification(tx, {
+      const joinedNotification = await createNotification(tx, {
         recipientId: updatedInvitation.invitedBy,
         actorId: userId,
         type: NOTIFICATION_TYPE.PROJECT_MEMBER_ADDED,
@@ -665,6 +676,7 @@ export async function acceptProjectInvitationService(
       return {
         invitation: updatedInvitation,
         member,
+        joinedNotification,
       };
     } catch (error) {
       if (isUniqueConstraintError(error)) {
@@ -673,6 +685,19 @@ export async function acceptProjectInvitationService(
       throw error;
     }
   });
+
+  if (result.joinedNotification) {
+    void emitNotificationsCreated([result.joinedNotification]);
+  }
+  void realtimeHub.emitToProject(invitation.projectId, "membership:changed", {
+    projectId: invitation.projectId,
+    userId,
+  });
+
+  return {
+    invitation: result.invitation,
+    member: result.member,
+  };
 }
 
 export async function rejectProjectInvitationService(

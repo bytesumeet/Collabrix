@@ -7,8 +7,12 @@ import { taskActivitiesTable } from "../../db/schema/taskActivity.schema";
 import { taskCommentsTable } from "../../db/schema/taskComment.schema";
 import { usersTable } from "../../db/schema/user.schema";
 import { ApiError } from "../../utils/apiError.util";
-import { createNotifications } from "../notifications/notification.service";
+import {
+  createNotifications,
+  emitNotificationsCreated,
+} from "../notifications/notification.service";
 import { touchProjectActivity } from "../projects/project.service";
+import { realtimeHub } from "../realtime/realtime.hub";
 
 async function assertProjectTaskMember(
   projectId: string,
@@ -107,7 +111,7 @@ export async function createTaskCommentService({
     .where(and(eq(tasksTable.id, taskId), eq(tasksTable.projectId, projectId)))
     .limit(1);
 
-  const created = await db.transaction(async (tx) => {
+  const { created, createdNotifications } = await db.transaction(async (tx) => {
     const [comment] = await tx
       .insert(taskCommentsTable)
       .values({
@@ -127,12 +131,18 @@ export async function createTaskCommentService({
         updatedAt: taskCommentsTable.updatedAt,
       });
 
+    let insertedNotifications: Array<{
+      id: string;
+      recipientId: string;
+      type: string;
+    }> = [];
+
     if (taskInfo) {
       const recipientSet = new Set<string>();
       if (taskInfo.assignedTo) recipientSet.add(taskInfo.assignedTo);
       if (taskInfo.createdBy) recipientSet.add(taskInfo.createdBy);
 
-      await createNotifications(
+      insertedNotifications = await createNotifications(
         tx,
         Array.from(recipientSet).map((recipientId) => ({
           recipientId,
@@ -147,8 +157,15 @@ export async function createTaskCommentService({
     }
 
     await touchProjectActivity(tx, projectId);
-    return comment;
+    return { created: comment, createdNotifications: insertedNotifications };
   });
+
+  void realtimeHub.emitToProject(projectId, "comment:created", {
+    projectId,
+    taskId,
+    commentId: created.id,
+  });
+  void emitNotificationsCreated(createdNotifications);
 
   const [author] = await db
     .select({
@@ -242,6 +259,12 @@ export async function updateTaskCommentService({
     return comment;
   });
 
+  void realtimeHub.emitToProject(projectId, "comment:updated", {
+    projectId,
+    taskId,
+    commentId: updated.id,
+  });
+
   const [author] = await db
     .select({
       id: usersTable.id,
@@ -307,8 +330,8 @@ export async function deleteTaskCommentService({
     );
   }
 
-  return db.transaction(async (tx) => {
-    const [deleted] = await tx
+  const deleted = await db.transaction(async (tx) => {
+    const [removed] = await tx
       .delete(taskCommentsTable)
       .where(
         and(
@@ -324,8 +347,18 @@ export async function deleteTaskCommentService({
       });
 
     await touchProjectActivity(tx, projectId);
-    return deleted;
+    return removed;
   });
+
+  if (deleted) {
+    void realtimeHub.emitToProject(projectId, "comment:deleted", {
+      projectId,
+      taskId,
+      commentId: deleted.id,
+    });
+  }
+
+  return deleted;
 }
 
 export async function getTaskActivityService(

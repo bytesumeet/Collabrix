@@ -6,6 +6,7 @@ import { usersTable } from "../../db/schema/user.schema";
 import { PROJECT_ROLE, STATUS_CODES } from "../../constants";
 import { ApiError } from "../../utils/apiError.util";
 import { queryProjectActivityFeed } from "./activityFeed.helper";
+import { realtimeHub } from "../realtime/realtime.hub";
 import type { CreateProjectInput, UpdateProjectInput } from "./project.validation";
 
 type DbExecutor = Pick<typeof db, "update">;
@@ -121,7 +122,7 @@ export async function updateProjectService(
     );
   }
 
-  return db.transaction(async (tx) => {
+  const updated = await db.transaction(async (tx) => {
     const [updatedProject] = await tx
       .update(projectsTable)
       .set({
@@ -144,6 +145,12 @@ export async function updateProjectService(
     await touchProjectActivity(tx, projectId);
     return updatedProject;
   });
+
+  void realtimeHub.emitToProject(projectId, "project:updated", {
+    projectId,
+  });
+
+  return updated;
 }
 
 export async function getProjectByIdService(projectId: string, userId: string) {

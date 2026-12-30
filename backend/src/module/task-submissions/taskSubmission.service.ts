@@ -14,8 +14,13 @@ import { taskActivitiesTable } from "../../db/schema/taskActivity.schema";
 import { taskSubmissionsTable } from "../../db/schema/taskSubmission.schema";
 import { usersTable } from "../../db/schema/user.schema";
 import { ApiError } from "../../utils/apiError.util";
-import { createNotification, createNotifications } from "../notifications/notification.service";
+import {
+  createNotification,
+  createNotifications,
+  emitNotificationsCreated,
+} from "../notifications/notification.service";
 import { touchProjectActivity } from "../projects/project.service";
+import { realtimeHub } from "../realtime/realtime.hub";
 
 const submitterUsers = alias(usersTable, "submitter_users");
 const reviewerUsers = alias(usersTable, "reviewer_users");
@@ -378,7 +383,7 @@ export async function createTaskSubmissionService(
 
   const now = new Date();
 
-  const created = await db.transaction(async (tx) => {
+  const { created, createdNotifications } = await db.transaction(async (tx) => {
     const [inserted] = await tx
       .insert(taskSubmissionsTable)
       .values({
@@ -391,7 +396,7 @@ export async function createTaskSubmissionService(
       })
       .returning({ id: taskSubmissionsTable.id });
 
-    await createNotifications(
+    const notifs = await createNotifications(
       tx,
       reviewerIds.map((reviewerId) => ({
         recipientId: reviewerId,
@@ -415,8 +420,21 @@ export async function createTaskSubmissionService(
 
     await touchProjectActivity(tx, projectId);
 
-    return getHydratedSubmission(tx, inserted.id);
+    const hydrated = await getHydratedSubmission(tx, inserted.id);
+    return { created: hydrated, createdNotifications: notifs };
   });
+
+  void realtimeHub.emitToProject(projectId, "submission:created", {
+    projectId,
+    taskId,
+    submissionId: created.id,
+  });
+  void realtimeHub.emitToProject(projectId, "activity:created", {
+    projectId,
+    taskId,
+    eventType: TASK_ACTIVITY_EVENT.SUBMISSION_CREATED,
+  });
+  void emitNotificationsCreated(createdNotifications);
 
   return created;
 }
@@ -474,7 +492,7 @@ export async function resubmitTaskSubmissionService(
   const reviewerIds = await getProjectReviewerIds(projectId, task.assignedTo);
   const now = new Date();
 
-  return db.transaction(async (tx) => {
+  const { updated, createdNotifications } = await db.transaction(async (tx) => {
     await tx
       .update(taskSubmissionsTable)
       .set({
@@ -488,7 +506,7 @@ export async function resubmitTaskSubmissionService(
       })
       .where(eq(taskSubmissionsTable.id, submission.id));
 
-    await createNotifications(
+    const notifs = await createNotifications(
       tx,
       reviewerIds.map((reviewerId) => ({
         recipientId: reviewerId,
@@ -512,8 +530,23 @@ export async function resubmitTaskSubmissionService(
 
     await touchProjectActivity(tx, projectId);
 
-    return getHydratedSubmission(tx, submission.id);
+    const hydrated = await getHydratedSubmission(tx, submission.id);
+    return { updated: hydrated, createdNotifications: notifs };
   });
+
+  void realtimeHub.emitToProject(projectId, "submission:created", {
+    projectId,
+    taskId,
+    submissionId: updated.id,
+  });
+  void realtimeHub.emitToProject(projectId, "activity:created", {
+    projectId,
+    taskId,
+    eventType: TASK_ACTIVITY_EVENT.SUBMISSION_RESUBMITTED,
+  });
+  void emitNotificationsCreated(createdNotifications);
+
+  return updated;
 }
 
 export async function approveTaskSubmissionService(
@@ -565,7 +598,7 @@ export async function approveTaskSubmissionService(
 
   const now = new Date();
 
-  return db.transaction(async (tx) => {
+  const { updated, createdNotification } = await db.transaction(async (tx) => {
     await tx
       .update(taskSubmissionsTable)
       .set({
@@ -577,7 +610,7 @@ export async function approveTaskSubmissionService(
       })
       .where(eq(taskSubmissionsTable.id, submission.id));
 
-    await createNotification(tx, {
+    const notif = await createNotification(tx, {
       recipientId: submission.submitterId,
       actorId: requesterId,
       type: NOTIFICATION_TYPE.TASK_SUBMISSION_APPROVED,
@@ -603,8 +636,26 @@ export async function approveTaskSubmissionService(
 
     await touchProjectActivity(tx, projectId);
 
-    return getHydratedSubmission(tx, submission.id);
+    const hydrated = await getHydratedSubmission(tx, submission.id);
+    return { updated: hydrated, createdNotification: notif };
   });
+
+  void realtimeHub.emitToProject(projectId, "submission:reviewed", {
+    projectId,
+    taskId,
+    submissionId: updated.id,
+    reviewStatus: TASK_SUBMISSION_STATUS.APPROVED,
+  });
+  void realtimeHub.emitToProject(projectId, "activity:created", {
+    projectId,
+    taskId,
+    eventType: TASK_ACTIVITY_EVENT.SUBMISSION_APPROVED,
+  });
+  if (createdNotification) {
+    void emitNotificationsCreated([createdNotification]);
+  }
+
+  return updated;
 }
 
 export async function requestChangesTaskSubmissionService(
@@ -656,7 +707,7 @@ export async function requestChangesTaskSubmissionService(
 
   const now = new Date();
 
-  return db.transaction(async (tx) => {
+  const { updated, createdNotification } = await db.transaction(async (tx) => {
     await tx
       .update(taskSubmissionsTable)
       .set({
@@ -668,7 +719,7 @@ export async function requestChangesTaskSubmissionService(
       })
       .where(eq(taskSubmissionsTable.id, submission.id));
 
-    await createNotification(tx, {
+    const notif = await createNotification(tx, {
       recipientId: submission.submitterId,
       actorId: requesterId,
       type: NOTIFICATION_TYPE.TASK_SUBMISSION_CHANGES_REQUESTED,
@@ -692,6 +743,24 @@ export async function requestChangesTaskSubmissionService(
 
     await touchProjectActivity(tx, projectId);
 
-    return getHydratedSubmission(tx, submission.id);
+    const hydrated = await getHydratedSubmission(tx, submission.id);
+    return { updated: hydrated, createdNotification: notif };
   });
+
+  void realtimeHub.emitToProject(projectId, "submission:reviewed", {
+    projectId,
+    taskId,
+    submissionId: updated.id,
+    reviewStatus: TASK_SUBMISSION_STATUS.CHANGES_REQUESTED,
+  });
+  void realtimeHub.emitToProject(projectId, "activity:created", {
+    projectId,
+    taskId,
+    eventType: TASK_ACTIVITY_EVENT.SUBMISSION_CHANGES_REQUESTED,
+  });
+  if (createdNotification) {
+    void emitNotificationsCreated([createdNotification]);
+  }
+
+  return updated;
 }

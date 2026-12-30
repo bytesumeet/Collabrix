@@ -6,6 +6,7 @@ import { usersTable } from "../../db/schema/user.schema";
 import { PROJECT_ROLE, STATUS_CODES } from "../../constants";
 import { ApiError } from "../../utils/apiError.util";
 import { touchProjectActivity } from "../projects/project.service";
+import { realtimeHub } from "../realtime/realtime.hub";
 
 export type UpdatableProjectRole =
   | typeof PROJECT_ROLE.ADMIN
@@ -95,8 +96,8 @@ export async function updateProjectMemberRoleService(
     );
   }
 
-  return db.transaction(async (tx) => {
-    const [updatedMember] = await tx
+  const updatedMember = await db.transaction(async (tx) => {
+    const [updated] = await tx
       .update(projectMembersTable)
       .set({ role })
       .where(
@@ -115,8 +116,15 @@ export async function updateProjectMemberRoleService(
       });
 
     await touchProjectActivity(tx, projectId);
-    return updatedMember;
+    return updated;
   });
+
+  void realtimeHub.emitToProject(projectId, "membership:changed", {
+    projectId,
+    userId: targetUserId,
+  });
+
+  return updatedMember;
 }
 
 export async function removeProjectMemberService(
@@ -208,8 +216,8 @@ export async function removeProjectMemberService(
     deleteConditions.push(eq(projectMembersTable.role, PROJECT_ROLE.MEMBER));
   }
 
-  return db.transaction(async (tx) => {
-    const [deletedMember] = await tx
+  const deletedMember = await db.transaction(async (tx) => {
+    const [deleted] = await tx
       .delete(projectMembersTable)
       .where(and(...deleteConditions))
       .returning({
@@ -221,7 +229,7 @@ export async function removeProjectMemberService(
         updatedAt: projectMembersTable.updatedAt,
       });
 
-    if (!deletedMember) {
+    if (!deleted) {
       throw new ApiError(
         STATUS_CODES.CONFLICT,
         "Member role changed or member was already removed",
@@ -229,8 +237,19 @@ export async function removeProjectMemberService(
     }
 
     await touchProjectActivity(tx, projectId);
-    return deletedMember;
+    return deleted;
   });
+
+  void realtimeHub.emitToProject(projectId, "membership:changed", {
+    projectId,
+    userId: targetUserId,
+  });
+  void realtimeHub.emitToUser(targetUserId, "membership:changed", {
+    projectId,
+    userId: targetUserId,
+  });
+
+  return deletedMember;
 }
 
 export async function getProjectMembersService(

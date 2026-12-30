@@ -5,6 +5,7 @@ import { db } from "../../db";
 import { notificationsTable } from "../../db/schema/notification.schema";
 import { usersTable } from "../../db/schema/user.schema";
 import { ApiError } from "../../utils/apiError.util";
+import { realtimeHub } from "../realtime/realtime.hub";
 
 const actorUsers = alias(usersTable, "notification_actor_users");
 
@@ -20,6 +21,19 @@ export interface CreateNotificationInput {
   taskId?: string | null;
   invitationId?: string | null;
   submissionId?: string | null;
+}
+
+export async function emitNotificationsCreated(
+  notifications: Array<{ id: string; recipientId: string; type: string }>,
+) {
+  await Promise.allSettled(
+    notifications.map((item) =>
+      realtimeHub.emitToUser(item.recipientId, "notification:created", {
+        notificationId: item.id,
+        type: item.type,
+      }),
+    ),
+  );
 }
 
 export async function createNotification(
@@ -170,6 +184,10 @@ export async function markNotificationAsReadService(
       isRead: notificationsTable.isRead,
     });
 
+  void realtimeHub.emitToUser(userId, "notification:read", {
+    notificationId,
+  });
+
   return updated;
 }
 
@@ -184,6 +202,10 @@ export async function markAllNotificationsAsReadService(userId: string) {
       ),
     )
     .returning({ id: notificationsTable.id });
+
+  void realtimeHub.emitToUser(userId, "notification:read_all", {
+    updatedCount: updated.length,
+  });
 
   return { updatedCount: updated.length };
 }
@@ -215,6 +237,10 @@ export async function deleteNotificationService(
   await db
     .delete(notificationsTable)
     .where(eq(notificationsTable.id, notificationId));
+
+  void realtimeHub.emitToUser(userId, "notification:deleted", {
+    notificationId,
+  });
 
   return { id: notificationId };
 }
