@@ -1,4 +1,5 @@
 import { and, desc, eq, gt, or } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { db } from "../../db";
 import { projectsTable } from "../../db/schema/project.schema";
 import { projectMembersTable } from "../../db/schema/projectMember.schema";
@@ -9,10 +10,12 @@ import {
   PROJECT_INVITATION_TTL_MS,
   PROJECT_ROLE,
   STATUS_CODES,
+  type ProjectRole,
 } from "../../constants";
 import { APP_URL } from "../../config/env";
 import { ApiError } from "../../utils/apiError.util";
 import sendEmail from "../../service/email.service";
+import { touchProjectActivity } from "../projects/project.service";
 
 function isUniqueConstraintError(error: unknown): boolean {
   if (!error || typeof error !== "object") {
@@ -22,10 +25,9 @@ function isUniqueConstraintError(error: unknown): boolean {
   return err.code === "23505" || err.cause?.code === "23505";
 }
 
-export async function createProjectInvitationService(
+async function assertProjectInvitationManager(
   projectId: string,
   requesterId: string,
-  targetEmail: string,
 ) {
   const [project] = await db
     .select({
@@ -61,10 +63,20 @@ export async function createProjectInvitationService(
   ) {
     throw new ApiError(
       STATUS_CODES.FORBIDDEN,
-      "Only project owners and admins can send invitations",
+      "Only project owners and admins can manage project invitations",
     );
   }
 
+  return project;
+}
+
+export async function createProjectInvitationService(
+  projectId: string,
+  requesterId: string,
+  targetEmail: string,
+  role: Extract<ProjectRole, "project_admin" | "member"> = PROJECT_ROLE.MEMBER,
+) {
+  const project = await assertProjectInvitationManager(projectId, requesterId);
   const normalizedEmail = targetEmail.trim().toLowerCase();
 
   const users = await db
@@ -126,6 +138,7 @@ export async function createProjectInvitationService(
     projectId: string;
     invitedBy: string;
     invitedUserId: string;
+    role: ProjectRole;
     status: string;
     expiresAt: Date;
     createdAt: Date;
@@ -133,27 +146,32 @@ export async function createProjectInvitationService(
   };
 
   try {
-    const [created] = await db
-      .insert(projectInvitationsTable)
-      .values({
-        projectId,
-        invitedBy: requesterId,
-        invitedUserId: targetUserId,
-        status: INVITATION_STATUS.PENDING,
-        expiresAt,
-      })
-      .returning({
-        id: projectInvitationsTable.id,
-        projectId: projectInvitationsTable.projectId,
-        invitedBy: projectInvitationsTable.invitedBy,
-        invitedUserId: projectInvitationsTable.invitedUserId,
-        status: projectInvitationsTable.status,
-        expiresAt: projectInvitationsTable.expiresAt,
-        createdAt: projectInvitationsTable.createdAt,
-        updatedAt: projectInvitationsTable.updatedAt,
-      });
+    invitation = await db.transaction(async (tx) => {
+      const [created] = await tx
+        .insert(projectInvitationsTable)
+        .values({
+          projectId,
+          invitedBy: requesterId,
+          invitedUserId: targetUserId,
+          role,
+          status: INVITATION_STATUS.PENDING,
+          expiresAt,
+        })
+        .returning({
+          id: projectInvitationsTable.id,
+          projectId: projectInvitationsTable.projectId,
+          invitedBy: projectInvitationsTable.invitedBy,
+          invitedUserId: projectInvitationsTable.invitedUserId,
+          role: projectInvitationsTable.role,
+          status: projectInvitationsTable.status,
+          expiresAt: projectInvitationsTable.expiresAt,
+          createdAt: projectInvitationsTable.createdAt,
+          updatedAt: projectInvitationsTable.updatedAt,
+        });
 
-    invitation = created;
+      await touchProjectActivity(tx, projectId);
+      return created;
+    });
   } catch (error) {
     if (isUniqueConstraintError(error)) {
       throw new ApiError(
@@ -185,6 +203,336 @@ export async function createProjectInvitationService(
   return invitation;
 }
 
+export async function getProjectInvitationsService(
+  projectId: string,
+  requesterId: string,
+) {
+  await assertProjectInvitationManager(projectId, requesterId);
+
+  const invitedUser = alias(usersTable, "invited_user");
+  const inviterUser = alias(usersTable, "inviter_user");
+
+  return db
+    .select({
+      id: projectInvitationsTable.id,
+      projectId: projectInvitationsTable.projectId,
+      role: projectInvitationsTable.role,
+      status: projectInvitationsTable.status,
+      expiresAt: projectInvitationsTable.expiresAt,
+      createdAt: projectInvitationsTable.createdAt,
+      updatedAt: projectInvitationsTable.updatedAt,
+      invitedUser: {
+        id: invitedUser.id,
+        username: invitedUser.username,
+        email: invitedUser.email,
+      },
+      invitedBy: {
+        id: inviterUser.id,
+        username: inviterUser.username,
+      },
+    })
+    .from(projectInvitationsTable)
+    .innerJoin(
+      invitedUser,
+      eq(projectInvitationsTable.invitedUserId, invitedUser.id),
+    )
+    .innerJoin(
+      inviterUser,
+      eq(projectInvitationsTable.invitedBy, inviterUser.id),
+    )
+    .where(eq(projectInvitationsTable.projectId, projectId))
+    .orderBy(desc(projectInvitationsTable.createdAt));
+}
+
+export async function resendProjectInvitationService(
+  projectId: string,
+  invitationId: string,
+  requesterId: string,
+) {
+  const project = await assertProjectInvitationManager(projectId, requesterId);
+
+  const [existing] = await db
+    .select({
+      id: projectInvitationsTable.id,
+      projectId: projectInvitationsTable.projectId,
+      invitedUserId: projectInvitationsTable.invitedUserId,
+      status: projectInvitationsTable.status,
+    })
+    .from(projectInvitationsTable)
+    .where(
+      and(
+        eq(projectInvitationsTable.id, invitationId),
+        eq(projectInvitationsTable.projectId, projectId),
+      ),
+    )
+    .limit(1);
+
+  if (!existing) {
+    throw new ApiError(STATUS_CODES.NOT_FOUND, "Invitation not found");
+  }
+
+  if (existing.status !== INVITATION_STATUS.PENDING) {
+    throw new ApiError(
+      STATUS_CODES.BAD_REQUEST,
+      `Cannot resend an invitation that is ${existing.status}`,
+    );
+  }
+
+  const newExpiresAt = new Date(Date.now() + PROJECT_INVITATION_TTL_MS);
+
+  const updatedInvitation = await db.transaction(async (tx) => {
+    const [updated] = await tx
+      .update(projectInvitationsTable)
+      .set({
+        expiresAt: newExpiresAt,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(projectInvitationsTable.id, existing.id),
+          eq(projectInvitationsTable.status, INVITATION_STATUS.PENDING),
+        ),
+      )
+      .returning({
+        id: projectInvitationsTable.id,
+        projectId: projectInvitationsTable.projectId,
+        invitedBy: projectInvitationsTable.invitedBy,
+        invitedUserId: projectInvitationsTable.invitedUserId,
+        role: projectInvitationsTable.role,
+        status: projectInvitationsTable.status,
+        expiresAt: projectInvitationsTable.expiresAt,
+        createdAt: projectInvitationsTable.createdAt,
+        updatedAt: projectInvitationsTable.updatedAt,
+      });
+
+    if (!updated) {
+      throw new ApiError(
+        STATUS_CODES.CONFLICT,
+        "Invitation is no longer pending",
+      );
+    }
+
+    await touchProjectActivity(tx, projectId);
+    return updated;
+  });
+
+  const users = await db
+    .select({
+      id: usersTable.id,
+      username: usersTable.username,
+      email: usersTable.email,
+    })
+    .from(usersTable)
+    .where(
+      or(
+        eq(usersTable.id, existing.invitedUserId),
+        eq(usersTable.id, requesterId),
+      ),
+    );
+
+  const targetUser = users.find((u) => u.id === existing.invitedUserId);
+  const requester = users.find((u) => u.id === requesterId);
+
+  if (targetUser) {
+    try {
+      await sendEmail({
+        to: targetUser.email,
+        type: "INVITATION",
+        variables: {
+          USERNAME: targetUser.username,
+          INVITED_BY: requester?.username ?? "A teammate",
+          PROJECT_TITLE: project.title,
+          INVITATION_URL: `${APP_URL}/invitations/${updatedInvitation.id}`,
+          ACCEPT_URL: `${APP_URL}/api/v1/project-invitations/${updatedInvitation.id}/accept`,
+          REJECT_URL: `${APP_URL}/api/v1/project-invitations/${updatedInvitation.id}/reject`,
+          EXPIRES_IN: "7 days",
+        },
+      });
+    } catch (error) {
+      console.error("Failed to resend project invitation email:", error);
+    }
+  }
+
+  return updatedInvitation;
+}
+
+export async function revokeProjectInvitationService(
+  projectId: string,
+  invitationId: string,
+  requesterId: string,
+) {
+  await assertProjectInvitationManager(projectId, requesterId);
+
+  const [existing] = await db
+    .select({
+      id: projectInvitationsTable.id,
+      status: projectInvitationsTable.status,
+    })
+    .from(projectInvitationsTable)
+    .where(
+      and(
+        eq(projectInvitationsTable.id, invitationId),
+        eq(projectInvitationsTable.projectId, projectId),
+      ),
+    )
+    .limit(1);
+
+  if (!existing) {
+    throw new ApiError(STATUS_CODES.NOT_FOUND, "Invitation not found");
+  }
+
+  if (existing.status !== INVITATION_STATUS.PENDING) {
+    throw new ApiError(
+      STATUS_CODES.BAD_REQUEST,
+      `Cannot revoke an invitation that is already ${existing.status}`,
+    );
+  }
+
+  return db.transaction(async (tx) => {
+    const [revoked] = await tx
+      .update(projectInvitationsTable)
+      .set({
+        status: INVITATION_STATUS.REVOKED,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(projectInvitationsTable.id, existing.id),
+          eq(projectInvitationsTable.status, INVITATION_STATUS.PENDING),
+        ),
+      )
+      .returning({
+        id: projectInvitationsTable.id,
+        projectId: projectInvitationsTable.projectId,
+        invitedBy: projectInvitationsTable.invitedBy,
+        invitedUserId: projectInvitationsTable.invitedUserId,
+        role: projectInvitationsTable.role,
+        status: projectInvitationsTable.status,
+        expiresAt: projectInvitationsTable.expiresAt,
+        createdAt: projectInvitationsTable.createdAt,
+        updatedAt: projectInvitationsTable.updatedAt,
+      });
+
+    if (!revoked) {
+      throw new ApiError(
+        STATUS_CODES.CONFLICT,
+        "Invitation is no longer pending",
+      );
+    }
+
+    await touchProjectActivity(tx, projectId);
+    return revoked;
+  });
+}
+
+export async function getProjectInvitationByIdService(
+  invitationId: string,
+  requesterId: string,
+) {
+  const invitedUser = alias(usersTable, "invited_user");
+  const inviterUser = alias(usersTable, "inviter_user");
+
+  const [invitation] = await db
+    .select({
+      id: projectInvitationsTable.id,
+      projectId: projectInvitationsTable.projectId,
+      invitedUserId: projectInvitationsTable.invitedUserId,
+      role: projectInvitationsTable.role,
+      status: projectInvitationsTable.status,
+      expiresAt: projectInvitationsTable.expiresAt,
+      createdAt: projectInvitationsTable.createdAt,
+      updatedAt: projectInvitationsTable.updatedAt,
+      project: {
+        id: projectsTable.id,
+        title: projectsTable.title,
+      },
+      invitedBy: {
+        id: inviterUser.id,
+        username: inviterUser.username,
+      },
+      invitedUser: {
+        id: invitedUser.id,
+        username: invitedUser.username,
+        email: invitedUser.email,
+      },
+    })
+    .from(projectInvitationsTable)
+    .innerJoin(
+      projectsTable,
+      eq(projectInvitationsTable.projectId, projectsTable.id),
+    )
+    .innerJoin(
+      inviterUser,
+      eq(projectInvitationsTable.invitedBy, inviterUser.id),
+    )
+    .innerJoin(
+      invitedUser,
+      eq(projectInvitationsTable.invitedUserId, invitedUser.id),
+    )
+    .where(eq(projectInvitationsTable.id, invitationId))
+    .limit(1);
+
+  if (!invitation) {
+    throw new ApiError(STATUS_CODES.NOT_FOUND, "Invitation not found");
+  }
+
+  const isRecipient = invitation.invitedUserId === requesterId;
+  if (!isRecipient) {
+    const [membership] = await db
+      .select({ role: projectMembersTable.role })
+      .from(projectMembersTable)
+      .where(
+        and(
+          eq(projectMembersTable.projectId, invitation.projectId),
+          eq(projectMembersTable.userId, requesterId),
+        ),
+      )
+      .limit(1);
+
+    const isProjectManager =
+      membership &&
+      (membership.role === PROJECT_ROLE.OWNER ||
+        membership.role === PROJECT_ROLE.ADMIN);
+
+    if (!isProjectManager) {
+      throw new ApiError(
+        STATUS_CODES.FORBIDDEN,
+        "You are not authorized to view this invitation",
+      );
+    }
+  }
+
+  let resolvedStatus = invitation.status;
+  if (
+    resolvedStatus === INVITATION_STATUS.PENDING &&
+    invitation.expiresAt.getTime() <= Date.now()
+  ) {
+    await db
+      .update(projectInvitationsTable)
+      .set({ status: INVITATION_STATUS.EXPIRED })
+      .where(
+        and(
+          eq(projectInvitationsTable.id, invitation.id),
+          eq(projectInvitationsTable.status, INVITATION_STATUS.PENDING),
+        ),
+      );
+    resolvedStatus = INVITATION_STATUS.EXPIRED;
+  }
+
+  return {
+    id: invitation.id,
+    projectId: invitation.projectId,
+    role: invitation.role,
+    status: resolvedStatus,
+    expiresAt: invitation.expiresAt,
+    createdAt: invitation.createdAt,
+    updatedAt: invitation.updatedAt,
+    project: invitation.project,
+    invitedBy: invitation.invitedBy,
+    invitedUser: invitation.invitedUser,
+  };
+}
+
 export async function acceptProjectInvitationService(
   invitationId: string,
   userId: string,
@@ -194,6 +542,7 @@ export async function acceptProjectInvitationService(
       id: projectInvitationsTable.id,
       projectId: projectInvitationsTable.projectId,
       invitedUserId: projectInvitationsTable.invitedUserId,
+      role: projectInvitationsTable.role,
       status: projectInvitationsTable.status,
       expiresAt: projectInvitationsTable.expiresAt,
     })
@@ -249,6 +598,7 @@ export async function acceptProjectInvitationService(
         projectId: projectInvitationsTable.projectId,
         invitedBy: projectInvitationsTable.invitedBy,
         invitedUserId: projectInvitationsTable.invitedUserId,
+        role: projectInvitationsTable.role,
         status: projectInvitationsTable.status,
         expiresAt: projectInvitationsTable.expiresAt,
         createdAt: projectInvitationsTable.createdAt,
@@ -268,7 +618,7 @@ export async function acceptProjectInvitationService(
         .values({
           projectId: invitation.projectId,
           userId,
-          role: PROJECT_ROLE.MEMBER,
+          role: invitation.role,
         })
         .returning({
           id: projectMembersTable.id,
@@ -278,6 +628,8 @@ export async function acceptProjectInvitationService(
           createdAt: projectMembersTable.createdAt,
           updatedAt: projectMembersTable.updatedAt,
         });
+
+      await touchProjectActivity(tx, invitation.projectId);
 
       return {
         invitation: updatedInvitation,
@@ -299,6 +651,7 @@ export async function rejectProjectInvitationService(
   const [invitation] = await db
     .select({
       id: projectInvitationsTable.id,
+      projectId: projectInvitationsTable.projectId,
       invitedUserId: projectInvitationsTable.invitedUserId,
       status: projectInvitationsTable.status,
       expiresAt: projectInvitationsTable.expiresAt,
@@ -354,6 +707,7 @@ export async function rejectProjectInvitationService(
       projectId: projectInvitationsTable.projectId,
       invitedBy: projectInvitationsTable.invitedBy,
       invitedUserId: projectInvitationsTable.invitedUserId,
+      role: projectInvitationsTable.role,
       status: projectInvitationsTable.status,
       expiresAt: projectInvitationsTable.expiresAt,
       createdAt: projectInvitationsTable.createdAt,
@@ -374,6 +728,7 @@ export async function getMyPendingInvitationsService(userId: string) {
   return db
     .select({
       id: projectInvitationsTable.id,
+      role: projectInvitationsTable.role,
       status: projectInvitationsTable.status,
       createdAt: projectInvitationsTable.createdAt,
       expiresAt: projectInvitationsTable.expiresAt,

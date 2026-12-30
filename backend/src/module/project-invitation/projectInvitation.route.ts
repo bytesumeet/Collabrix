@@ -4,24 +4,41 @@ import {
   acceptProjectInvitation,
   createProjectInvitation,
   getMyPendingInvitations,
+  getProjectInvitationById,
+  getProjectInvitations,
   rejectProjectInvitation,
+  resendProjectInvitation,
+  revokeProjectInvitation,
 } from "./projectInvitation.controller";
 
 export const projectInvitationRouter = new Hono();
 
-projectInvitationRouter.get("/project-invitations/me", authMiddleware, getMyPendingInvitations);
-projectInvitationRouter.post(
-  "/projects/:projectId/invitations",
-  authMiddleware,
-  createProjectInvitation,
-);
+projectInvitationRouter.use("*", authMiddleware);
+
+projectInvitationRouter.get("/project-invitations/me", getMyPendingInvitations);
+projectInvitationRouter.get("/project-invitations/:invitationId", getProjectInvitationById);
 projectInvitationRouter.post(
   "/project-invitations/:invitationId/accept",
-  authMiddleware,
   acceptProjectInvitation,
 );
 projectInvitationRouter.post(
   "/project-invitations/:invitationId/reject",
-  authMiddleware,
   rejectProjectInvitation,
+);
+
+projectInvitationRouter.get(
+  "/projects/:projectId/invitations",
+  getProjectInvitations,
+);
+projectInvitationRouter.post(
+  "/projects/:projectId/invitations",
+  createProjectInvitation,
+);
+projectInvitationRouter.post(
+  "/projects/:projectId/invitations/:invitationId/resend",
+  resendProjectInvitation,
+);
+projectInvitationRouter.delete(
+  "/projects/:projectId/invitations/:invitationId",
+  revokeProjectInvitation,
 );

@@ -8,18 +8,23 @@ import {
   invitationProjectParamSchema,
   parseValidatedBody,
   parseValidatedParams,
+  projectInvitationParamSchema,
 } from "./projectInvitation.validation";
 import {
   acceptProjectInvitationService,
   createProjectInvitationService,
   getMyPendingInvitationsService,
+  getProjectInvitationByIdService,
+  getProjectInvitationsService,
   rejectProjectInvitationService,
+  resendProjectInvitationService,
+  revokeProjectInvitationService,
 } from "./projectInvitation.service";
 
 export const createProjectInvitation = async (c: Context<AppEnv>) => {
   const user = c.get("user");
   const { projectId } = parseValidatedParams(c, invitationProjectParamSchema);
-  const { email } = await parseValidatedBody(
+  const { email, role } = await parseValidatedBody(
     c,
     createProjectInvitationSchema,
   );
@@ -27,11 +32,70 @@ export const createProjectInvitation = async (c: Context<AppEnv>) => {
     projectId,
     user.id,
     email,
+    role,
   );
 
   return c.json(
     new ApiResponse(STATUS_CODES.CREATED, "Project invitation sent successfully", invitation),
     STATUS_CODES.CREATED,
+  );
+};
+
+export const getProjectInvitations = async (c: Context<AppEnv>) => {
+  const user = c.get("user");
+  const { projectId } = parseValidatedParams(c, invitationProjectParamSchema);
+  const invitations = await getProjectInvitationsService(projectId, user.id);
+
+  return c.json(
+    new ApiResponse(STATUS_CODES.OK, "Project invitations fetched successfully", invitations),
+    STATUS_CODES.OK,
+  );
+};
+
+export const resendProjectInvitation = async (c: Context<AppEnv>) => {
+  const user = c.get("user");
+  const { projectId, invitationId } = parseValidatedParams(
+    c,
+    projectInvitationParamSchema,
+  );
+  const invitation = await resendProjectInvitationService(
+    projectId,
+    invitationId,
+    user.id,
+  );
+
+  return c.json(
+    new ApiResponse(STATUS_CODES.OK, "Project invitation resent successfully", invitation),
+    STATUS_CODES.OK,
+  );
+};
+
+export const revokeProjectInvitation = async (c: Context<AppEnv>) => {
+  const user = c.get("user");
+  const { projectId, invitationId } = parseValidatedParams(
+    c,
+    projectInvitationParamSchema,
+  );
+  const invitation = await revokeProjectInvitationService(
+    projectId,
+    invitationId,
+    user.id,
+  );
+
+  return c.json(
+    new ApiResponse(STATUS_CODES.OK, "Project invitation revoked successfully", invitation),
+    STATUS_CODES.OK,
+  );
+};
+
+export const getProjectInvitationById = async (c: Context<AppEnv>) => {
+  const user = c.get("user");
+  const { invitationId } = parseValidatedParams(c, invitationIdParamSchema);
+  const invitation = await getProjectInvitationByIdService(invitationId, user.id);
+
+  return c.json(
+    new ApiResponse(STATUS_CODES.OK, "Project invitation fetched successfully", invitation),
+    STATUS_CODES.OK,
   );
 };
 
