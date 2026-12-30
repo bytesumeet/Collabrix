@@ -7,6 +7,7 @@ import { projectInvitationsTable } from "../../db/schema/projectInvitation.schem
 import { usersTable } from "../../db/schema/user.schema";
 import {
   INVITATION_STATUS,
+  NOTIFICATION_TYPE,
   PROJECT_INVITATION_TTL_MS,
   PROJECT_ROLE,
   STATUS_CODES,
@@ -15,6 +16,7 @@ import {
 import { APP_URL } from "../../config/env";
 import { ApiError } from "../../utils/apiError.util";
 import sendEmail from "../../service/email.service";
+import { createNotification } from "../notifications/notification.service";
 import { touchProjectActivity } from "../projects/project.service";
 
 function isUniqueConstraintError(error: unknown): boolean {
@@ -168,6 +170,16 @@ export async function createProjectInvitationService(
           createdAt: projectInvitationsTable.createdAt,
           updatedAt: projectInvitationsTable.updatedAt,
         });
+
+      await createNotification(tx, {
+        recipientId: targetUserId,
+        actorId: requesterId,
+        type: NOTIFICATION_TYPE.PROJECT_INVITATION_RECEIVED,
+        title: "Project Invitation",
+        message: `You were invited to join "${project.title}" as ${role.replace("_", " ")}.`,
+        projectId,
+        invitationId: created.id,
+      });
 
       await touchProjectActivity(tx, projectId);
       return created;
@@ -638,6 +650,15 @@ export async function acceptProjectInvitationService(
           createdAt: projectMembersTable.createdAt,
           updatedAt: projectMembersTable.updatedAt,
         });
+
+      await createNotification(tx, {
+        recipientId: updatedInvitation.invitedBy,
+        actorId: userId,
+        type: NOTIFICATION_TYPE.PROJECT_MEMBER_ADDED,
+        title: "Member Joined Project",
+        message: "A team member accepted your invitation and joined the project.",
+        projectId: invitation.projectId,
+      });
 
       await touchProjectActivity(tx, invitation.projectId);
 

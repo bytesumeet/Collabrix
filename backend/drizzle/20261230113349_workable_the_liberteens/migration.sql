@@ -1,0 +1,2 @@
+ALTER TYPE "notification_type" ADD VALUE 'task_status_changed' BEFORE 'task_comment_added';--> statement-breakpoint
+ALTER TYPE "notification_type" ADD VALUE 'task_submission_received' BEFORE 'task_submission_approved';
