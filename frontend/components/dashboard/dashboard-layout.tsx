@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { RiLoader4Line } from "@remixicon/react";
 import { CollabrixLogo } from "@/components/landing/collabrix-logo";
 import { MotionProvider } from "@/components/landing/motion-primitives";
+import { CustomScrollbar } from "@/components/ui/custom-scrollbar";
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import { MobileSidebar } from "@/components/dashboard/mobile-sidebar";
 import { Sidebar } from "@/components/dashboard/sidebar";
@@ -16,8 +17,9 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { data: user, isPending, isError } = useCurrentUser();
   const [sidebarCollapsed, setSidebarCollapsed] = React.useState(false);
   const [mobileOpen, setMobileOpen] = React.useState(false);
+  const mainRef = React.useRef<HTMLElement>(null);
 
-  useRealtimeUpdates(Boolean(user));
+  useRealtimeUpdates(user?.id ?? null);
 
   React.useEffect(() => {
     if (!isPending && (isError || !user)) {
@@ -50,7 +52,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
           onClose={() => setMobileOpen(false)}
         />
 
-        <div className="flex min-w-0 flex-1 flex-col lg:overflow-hidden">
+        <div className="relative flex min-w-0 flex-1 flex-col lg:overflow-hidden">
           <DashboardHeader
             user={user}
             collapsed={sidebarCollapsed}
@@ -58,9 +60,16 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
             onOpenMobileSidebar={() => setMobileOpen(true)}
           />
 
-          <main className="flex-1 p-4 motion-safe:scroll-smooth sm:p-6 lg:overflow-y-auto lg:overscroll-none lg:p-8">
-            <div className="mx-auto w-full max-w-6xl">{children}</div>
-          </main>
+          <div className="relative flex min-h-0 flex-1">
+            <main
+              ref={mainRef}
+              className="no-native-scrollbar flex-1 p-4 motion-safe:scroll-smooth sm:p-6 lg:overflow-y-auto lg:overscroll-none lg:p-8"
+            >
+              <div className="mx-auto w-full max-w-6xl">{children}</div>
+            </main>
+
+            <CustomScrollbar containerRef={mainRef} />
+          </div>
         </div>
       </div>
     </MotionProvider>

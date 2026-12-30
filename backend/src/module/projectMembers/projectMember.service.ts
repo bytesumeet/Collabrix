@@ -2,11 +2,21 @@ import { and, asc, eq, ne } from "drizzle-orm";
 import { db } from "../../db";
 import { projectsTable } from "../../db/schema/project.schema";
 import { projectMembersTable } from "../../db/schema/projectMember.schema";
+import { tasksTable } from "../../db/schema/task.schema";
 import { usersTable } from "../../db/schema/user.schema";
-import { PROJECT_ROLE, STATUS_CODES } from "../../constants";
+import { NOTIFICATION_TYPE, PROJECT_ROLE, STATUS_CODES } from "../../constants";
 import { ApiError } from "../../utils/apiError.util";
+import {
+  createNotification,
+  emitNotificationsCreated,
+} from "../notifications/notification.service";
 import { touchProjectActivity } from "../projects/project.service";
 import { realtimeHub } from "../realtime/realtime.hub";
+
+const ROLE_LABELS: Record<UpdatableProjectRole, string> = {
+  [PROJECT_ROLE.ADMIN]: "Project Admin",
+  [PROJECT_ROLE.MEMBER]: "Member",
+};
 
 export type UpdatableProjectRole =
   | typeof PROJECT_ROLE.ADMIN
@@ -26,7 +36,7 @@ export async function updateProjectMemberRoleService(
   }
 
   const [project] = await db
-    .select({ id: projectsTable.id })
+    .select({ id: projectsTable.id, title: projectsTable.title })
     .from(projectsTable)
     .where(eq(projectsTable.id, projectId))
     .limit(1);
@@ -96,33 +106,66 @@ export async function updateProjectMemberRoleService(
     );
   }
 
-  const updatedMember = await db.transaction(async (tx) => {
-    const [updated] = await tx
-      .update(projectMembersTable)
-      .set({ role })
-      .where(
-        and(
-          eq(projectMembersTable.projectId, projectId),
-          eq(projectMembersTable.userId, targetUserId),
-        ),
-      )
-      .returning({
-        id: projectMembersTable.id,
-        projectId: projectMembersTable.projectId,
-        userId: projectMembersTable.userId,
-        role: projectMembersTable.role,
-        createdAt: projectMembersTable.createdAt,
-        updatedAt: projectMembersTable.updatedAt,
+  const { updatedMember, createdNotification } = await db.transaction(
+    async (tx) => {
+      const [updated] = await tx
+        .update(projectMembersTable)
+        .set({ role })
+        .where(
+          and(
+            eq(projectMembersTable.projectId, projectId),
+            eq(projectMembersTable.userId, targetUserId),
+            ne(projectMembersTable.role, PROJECT_ROLE.OWNER),
+          ),
+        )
+        .returning({
+          id: projectMembersTable.id,
+          projectId: projectMembersTable.projectId,
+          userId: projectMembersTable.userId,
+          role: projectMembersTable.role,
+          createdAt: projectMembersTable.createdAt,
+          updatedAt: projectMembersTable.updatedAt,
+        });
+
+      if (!updated) {
+        throw new ApiError(
+          STATUS_CODES.CONFLICT,
+          "Member role could not be updated",
+        );
+      }
+
+      await tx
+        .update(tasksTable)
+        .set({ assignedTo: null })
+        .where(
+          and(
+            eq(tasksTable.projectId, projectId),
+            eq(tasksTable.assignedTo, targetUserId),
+          ),
+        );
+
+      await touchProjectActivity(tx, projectId);
+
+      const notification = await createNotification(tx, {
+        recipientId: targetUserId,
+        actorId: requesterId,
+        type: NOTIFICATION_TYPE.PROJECT_MEMBER_ROLE_CHANGED,
+        title: "Project role updated",
+        message: `Your role in "${project.title}" was updated to ${ROLE_LABELS[role]}.`,
+        projectId,
       });
 
-    await touchProjectActivity(tx, projectId);
-    return updated;
-  });
+      return { updatedMember: updated, createdNotification: notification };
+    },
+  );
 
   void realtimeHub.emitToProject(projectId, "membership:changed", {
     projectId,
     userId: targetUserId,
   });
+  if (createdNotification) {
+    void emitNotificationsCreated([createdNotification]);
+  }
 
   return updatedMember;
 }
@@ -133,7 +176,7 @@ export async function removeProjectMemberService(
   targetUserId: string,
 ) {
   const [project] = await db
-    .select({ id: projectsTable.id })
+    .select({ id: projectsTable.id, title: projectsTable.title })
     .from(projectsTable)
     .where(eq(projectsTable.id, projectId))
     .limit(1);
@@ -216,38 +259,59 @@ export async function removeProjectMemberService(
     deleteConditions.push(eq(projectMembersTable.role, PROJECT_ROLE.MEMBER));
   }
 
-  const deletedMember = await db.transaction(async (tx) => {
-    const [deleted] = await tx
-      .delete(projectMembersTable)
-      .where(and(...deleteConditions))
-      .returning({
-        id: projectMembersTable.id,
-        projectId: projectMembersTable.projectId,
-        userId: projectMembersTable.userId,
-        role: projectMembersTable.role,
-        createdAt: projectMembersTable.createdAt,
-        updatedAt: projectMembersTable.updatedAt,
+  const { deletedMember, createdNotification } = await db.transaction(
+    async (tx) => {
+      const [deleted] = await tx
+        .delete(projectMembersTable)
+        .where(and(...deleteConditions))
+        .returning({
+          id: projectMembersTable.id,
+          projectId: projectMembersTable.projectId,
+          userId: projectMembersTable.userId,
+          role: projectMembersTable.role,
+          createdAt: projectMembersTable.createdAt,
+          updatedAt: projectMembersTable.updatedAt,
+        });
+
+      if (!deleted) {
+        throw new ApiError(
+          STATUS_CODES.CONFLICT,
+          "Member role changed or member was already removed",
+        );
+      }
+
+      await tx
+        .update(tasksTable)
+        .set({ assignedTo: null })
+        .where(
+          and(
+            eq(tasksTable.projectId, projectId),
+            eq(tasksTable.assignedTo, targetUserId),
+          ),
+        );
+
+      await touchProjectActivity(tx, projectId);
+
+      const notification = await createNotification(tx, {
+        recipientId: targetUserId,
+        actorId: requesterId,
+        type: NOTIFICATION_TYPE.PROJECT_MEMBER_REMOVED,
+        title: "Removed from project",
+        message: `You were removed from "${project.title}".`,
+        projectId: null,
       });
 
-    if (!deleted) {
-      throw new ApiError(
-        STATUS_CODES.CONFLICT,
-        "Member role changed or member was already removed",
-      );
-    }
-
-    await touchProjectActivity(tx, projectId);
-    return deleted;
-  });
+      return { deletedMember: deleted, createdNotification: notification };
+    },
+  );
 
   void realtimeHub.emitToProject(projectId, "membership:changed", {
     projectId,
     userId: targetUserId,
   });
-  void realtimeHub.emitToUser(targetUserId, "membership:changed", {
-    projectId,
-    userId: targetUserId,
-  });
+  if (createdNotification) {
+    void emitNotificationsCreated([createdNotification]);
+  }
 
   return deletedMember;
 }
@@ -257,7 +321,7 @@ export async function getProjectMembersService(
   requesterId: string,
 ) {
   const [project] = await db
-    .select({ id: projectsTable.id })
+    .select({ id: projectsTable.id, title: projectsTable.title })
     .from(projectsTable)
     .where(eq(projectsTable.id, projectId))
     .limit(1);

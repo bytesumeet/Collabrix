@@ -48,6 +48,7 @@ async function createVerifiedUser(
     {
       sub: user.id,
       email: user.email,
+      tokenVersion: 0,
       exp: Math.floor(Date.now() / 1000) + 3600,
     },
     JWT_ACCESS_TOKEN_SECRET,
@@ -176,5 +177,34 @@ describe("User Profile & Settings APIs", () => {
       headers: { Cookie: refreshCookie! },
     });
     expect(refreshRes.status).toBe(200);
+
+    // Old access token issued before change-password is immediately revoked
+    const oldTokenMeRes = await app.request("/api/v1/users/me", {
+      headers: { Cookie: userA.cookie },
+    });
+    expect(oldTokenMeRes.status).toBe(401);
+
+    // Newly rotated access token works, then is revoked upon logout
+    const refreshedCookies = refreshRes.headers.getSetCookie();
+    const newAccessCookie = refreshedCookies.find((c) =>
+      c.startsWith("accessToken="),
+    );
+    expect(newAccessCookie).toBeTruthy();
+
+    const newMeRes = await app.request("/api/v1/users/me", {
+      headers: { Cookie: newAccessCookie! },
+    });
+    expect(newMeRes.status).toBe(200);
+
+    const logoutRes = await app.request("/api/v1/users/sign-out", {
+      method: "POST",
+      headers: { Cookie: newAccessCookie! },
+    });
+    expect(logoutRes.status).toBe(200);
+
+    const postLogoutMeRes = await app.request("/api/v1/users/me", {
+      headers: { Cookie: newAccessCookie! },
+    });
+    expect(postLogoutMeRes.status).toBe(401);
   });
 });

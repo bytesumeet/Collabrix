@@ -53,6 +53,7 @@ async function createVerifiedUser(label: string): Promise<TestUser> {
     {
       sub: user.id,
       email: user.email,
+      tokenVersion: 0,
       exp: Math.floor(Date.now() / 1000) + 3600,
     },
     JWT_ACCESS_TOKEN_SECRET,
@@ -243,5 +244,16 @@ describe("Realtime SSE Hub & Route", () => {
     unregOwner();
     unregMember();
     unregOutsider();
+
+    // Previously issued accessToken is immediately rejected after logout (tokenVersion incremented)
+    const revokedSseRes = await app.request("/api/v1/realtime", {
+      headers: { Cookie: owner.cookie },
+    });
+    expect(revokedSseRes.status).toBe(401);
+
+    const revokedApiRes = await app.request(`/api/v1/projects/${projectId}`, {
+      headers: { Cookie: owner.cookie },
+    });
+    expect(revokedApiRes.status).toBe(401);
   });
 });

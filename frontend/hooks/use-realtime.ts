@@ -7,10 +7,15 @@ import {
   USER_PROJECTS_QUERY_KEY,
 } from "@/hooks/use-dashboard";
 import {
+  MY_PENDING_INVITATIONS_QUERY_KEY,
+  projectInvitationsQueryKey,
+} from "@/hooks/use-invitations";
+import {
   NOTIFICATIONS_QUERY_KEY,
   UNREAD_NOTIFICATIONS_COUNT_QUERY_KEY,
 } from "@/hooks/use-notifications";
 import {
+  CALENDAR_QUERY_KEY,
   projectActivityQueryKey,
   projectDetailsQueryKey,
   projectMembersQueryKey,
@@ -35,17 +40,38 @@ interface ProjectPayload {
 }
 
 const MAX_BACKOFF_MS = 30_000;
+const HEARTBEAT_TIMEOUT_MS = 35_000;
 
-export function useRealtimeUpdates(enabled: boolean) {
+export function useRealtimeUpdates(userId: string | null) {
   const queryClient = useQueryClient();
 
   React.useEffect(() => {
-    if (!enabled) return;
+    if (!userId) return;
 
     let cancelled = false;
     let activeController: AbortController | null = null;
     let reconnectTimer: number | null = null;
+    let watchdogTimer: number | null = null;
     let attempt = 0;
+    let hasConnectedOnce = false;
+    let lastActivityAt = Date.now();
+
+    const clearWatchdog = () => {
+      if (watchdogTimer !== null) {
+        window.clearTimeout(watchdogTimer);
+        watchdogTimer = null;
+      }
+    };
+
+    const resetWatchdog = (controller: AbortController) => {
+      lastActivityAt = Date.now();
+      clearWatchdog();
+      watchdogTimer = window.setTimeout(() => {
+        if (!cancelled && activeController === controller) {
+          controller.abort();
+        }
+      }, HEARTBEAT_TIMEOUT_MS);
+    };
 
     const handleEvent = (eventName: string, rawData: string) => {
       if (!eventName || eventName === "ping") return;
@@ -62,12 +88,17 @@ export function useRealtimeUpdates(enabled: boolean) {
       switch (eventName) {
         case "connected": {
           attempt = 0;
+          if (hasConnectedOnce) {
+            void queryClient.invalidateQueries({ refetchType: "active" });
+          }
+          hasConnectedOnce = true;
           break;
         }
         case "notification:created":
         case "notification:read":
         case "notification:read_all":
-        case "notification:deleted": {
+        case "notification:deleted":
+        case "notification:cleared": {
           void queryClient.invalidateQueries({
             queryKey: NOTIFICATIONS_QUERY_KEY,
           });
@@ -101,7 +132,22 @@ export function useRealtimeUpdates(enabled: boolean) {
               queryKey: projectTasksQueryKey(projectId),
             });
             void queryClient.invalidateQueries({
+              queryKey: projectDetailsQueryKey(projectId),
+            });
+            void queryClient.invalidateQueries({
+              queryKey: ["projects", projectId, "insights"],
+            });
+            void queryClient.invalidateQueries({
+              queryKey: projectActivityQueryKey(projectId),
+            });
+            void queryClient.invalidateQueries({
               queryKey: MY_TASKS_QUERY_KEY,
+            });
+            void queryClient.invalidateQueries({
+              queryKey: USER_PROJECTS_QUERY_KEY,
+            });
+            void queryClient.invalidateQueries({
+              queryKey: DASHBOARD_OVERVIEW_QUERY_KEY,
             });
           }
           break;
@@ -117,6 +163,9 @@ export function useRealtimeUpdates(enabled: boolean) {
             void queryClient.invalidateQueries({
               queryKey: projectDetailsQueryKey(projectId),
             });
+            void queryClient.invalidateQueries({
+              queryKey: ["projects", projectId, "insights"],
+            });
             if (taskId) {
               void queryClient.invalidateQueries({
                 queryKey: projectTaskDetailQueryKey(projectId, taskId),
@@ -125,7 +174,13 @@ export function useRealtimeUpdates(enabled: boolean) {
           }
           void queryClient.invalidateQueries({ queryKey: MY_TASKS_QUERY_KEY });
           void queryClient.invalidateQueries({
+            queryKey: USER_PROJECTS_QUERY_KEY,
+          });
+          void queryClient.invalidateQueries({
             queryKey: DASHBOARD_OVERVIEW_QUERY_KEY,
+          });
+          void queryClient.invalidateQueries({
+            queryKey: CALENDAR_QUERY_KEY,
           });
           break;
         }
@@ -134,6 +189,9 @@ export function useRealtimeUpdates(enabled: boolean) {
           if (projectId) {
             void queryClient.invalidateQueries({
               queryKey: projectActivityQueryKey(projectId),
+            });
+            void queryClient.invalidateQueries({
+              queryKey: ["projects", projectId, "insights"],
             });
             if (taskId) {
               void queryClient.invalidateQueries({
@@ -146,11 +204,26 @@ export function useRealtimeUpdates(enabled: boolean) {
           });
           break;
         }
+        case "project:created": {
+          void queryClient.invalidateQueries({
+            queryKey: USER_PROJECTS_QUERY_KEY,
+          });
+          void queryClient.invalidateQueries({
+            queryKey: DASHBOARD_OVERVIEW_QUERY_KEY,
+          });
+          void queryClient.invalidateQueries({
+            queryKey: CALENDAR_QUERY_KEY,
+          });
+          break;
+        }
         case "project:updated": {
           const { projectId } = payload as unknown as ProjectPayload;
           if (projectId) {
             void queryClient.invalidateQueries({
               queryKey: projectDetailsQueryKey(projectId),
+            });
+            void queryClient.invalidateQueries({
+              queryKey: ["projects", projectId, "insights"],
             });
           }
           void queryClient.invalidateQueries({
@@ -158,6 +231,45 @@ export function useRealtimeUpdates(enabled: boolean) {
           });
           void queryClient.invalidateQueries({
             queryKey: DASHBOARD_OVERVIEW_QUERY_KEY,
+          });
+          void queryClient.invalidateQueries({
+            queryKey: CALENDAR_QUERY_KEY,
+          });
+          break;
+        }
+        case "project:deleted": {
+          const { projectId } = payload as unknown as ProjectPayload;
+          if (projectId) {
+            queryClient.removeQueries({
+              queryKey: projectDetailsQueryKey(projectId),
+            });
+            queryClient.removeQueries({
+              queryKey: projectTasksQueryKey(projectId),
+            });
+            queryClient.removeQueries({
+              queryKey: projectMembersQueryKey(projectId),
+            });
+            queryClient.removeQueries({
+              queryKey: projectActivityQueryKey(projectId),
+            });
+            queryClient.removeQueries({
+              queryKey: projectInvitationsQueryKey(projectId),
+            });
+          }
+          void queryClient.invalidateQueries({
+            queryKey: USER_PROJECTS_QUERY_KEY,
+          });
+          void queryClient.invalidateQueries({
+            queryKey: DASHBOARD_OVERVIEW_QUERY_KEY,
+          });
+          void queryClient.invalidateQueries({
+            queryKey: MY_TASKS_QUERY_KEY,
+          });
+          void queryClient.invalidateQueries({
+            queryKey: MY_PENDING_INVITATIONS_QUERY_KEY,
+          });
+          void queryClient.invalidateQueries({
+            queryKey: CALENDAR_QUERY_KEY,
           });
           break;
         }
@@ -168,7 +280,13 @@ export function useRealtimeUpdates(enabled: boolean) {
               queryKey: projectDetailsQueryKey(projectId),
             });
             void queryClient.invalidateQueries({
+              queryKey: ["projects", projectId, "insights"],
+            });
+            void queryClient.invalidateQueries({
               queryKey: projectMembersQueryKey(projectId),
+            });
+            void queryClient.invalidateQueries({
+              queryKey: projectInvitationsQueryKey(projectId),
             });
           }
           void queryClient.invalidateQueries({
@@ -176,6 +294,30 @@ export function useRealtimeUpdates(enabled: boolean) {
           });
           void queryClient.invalidateQueries({
             queryKey: DASHBOARD_OVERVIEW_QUERY_KEY,
+          });
+          void queryClient.invalidateQueries({
+            queryKey: CALENDAR_QUERY_KEY,
+          });
+          break;
+        }
+        case "invitation:updated": {
+          const { projectId } = payload as unknown as ProjectPayload;
+          if (projectId) {
+            void queryClient.invalidateQueries({
+              queryKey: projectInvitationsQueryKey(projectId),
+            });
+            void queryClient.invalidateQueries({
+              queryKey: ["projects", projectId, "insights"],
+            });
+            void queryClient.invalidateQueries({
+              queryKey: projectDetailsQueryKey(projectId),
+            });
+            void queryClient.invalidateQueries({
+              queryKey: ["projects", projectId, "insights"],
+            });
+          }
+          void queryClient.invalidateQueries({
+            queryKey: MY_PENDING_INVITATIONS_QUERY_KEY,
           });
           break;
         }
@@ -203,6 +345,7 @@ export function useRealtimeUpdates(enabled: boolean) {
         const response = await fetch(`${API_BASE_URL}/api/v1/realtime`, {
           method: "GET",
           credentials: "include",
+          cache: "no-store",
           headers: { Accept: "text/event-stream" },
           signal: controller.signal,
         });
@@ -211,6 +354,8 @@ export function useRealtimeUpdates(enabled: boolean) {
           const refreshed = await attemptTokenRefresh();
           if (refreshed && !cancelled) {
             void connect();
+          } else if (!cancelled) {
+            scheduleReconnect();
           }
           return;
         }
@@ -219,6 +364,8 @@ export function useRealtimeUpdates(enabled: boolean) {
           scheduleReconnect();
           return;
         }
+
+        resetWatchdog(controller);
 
         const reader = response.body.getReader();
         const decoder = new TextDecoder();
@@ -230,6 +377,7 @@ export function useRealtimeUpdates(enabled: boolean) {
           const { value, done } = await reader.read();
           if (done) break;
 
+          resetWatchdog(controller);
           buffer += decoder.decode(value, { stream: true });
           const lines = buffer.split(/\r?\n/);
           buffer = lines.pop() ?? "";
@@ -252,28 +400,60 @@ export function useRealtimeUpdates(enabled: boolean) {
           }
         }
 
+        clearWatchdog();
         if (!cancelled) {
           scheduleReconnect();
         }
       } catch (error) {
+        clearWatchdog();
         if (
           cancelled ||
           (error instanceof DOMException && error.name === "AbortError")
         ) {
+          if (!cancelled && activeController === controller) {
+            scheduleReconnect();
+          }
           return;
         }
         scheduleReconnect();
       }
     };
 
+    const handleOnline = () => {
+      if (cancelled) return;
+      if (reconnectTimer !== null) {
+        window.clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
+      attempt = 0;
+      void connect();
+    };
+
+    const handleVisibilityChange = () => {
+      if (cancelled || document.visibilityState !== "visible") return;
+      if (Date.now() - lastActivityAt > 20_000) {
+        if (reconnectTimer !== null) {
+          window.clearTimeout(reconnectTimer);
+          reconnectTimer = null;
+        }
+        attempt = 0;
+        void connect();
+      }
+    };
+
+    window.addEventListener("online", handleOnline);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
     void connect();
 
     return () => {
       cancelled = true;
+      clearWatchdog();
+      window.removeEventListener("online", handleOnline);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
       if (reconnectTimer !== null) {
         window.clearTimeout(reconnectTimer);
       }
       activeController?.abort();
     };
-  }, [enabled, queryClient]);
+  }, [userId, queryClient]);
 }

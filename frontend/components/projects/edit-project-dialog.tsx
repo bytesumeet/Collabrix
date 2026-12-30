@@ -2,7 +2,9 @@
 
 import * as React from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
+import { DatePicker } from "@/components/ui/date-picker";
+import { SelectDropdown } from "@/components/ui/select-dropdown";
 import { RiAlertLine, RiLoader4Line } from "@remixicon/react";
 import { Button } from "@/components/ui/button";
 import {
@@ -40,6 +42,7 @@ export function EditProjectDialog({
 
   const {
     register,
+    control,
     handleSubmit,
     reset,
     formState: { errors, isSubmitting },
@@ -175,17 +178,25 @@ export function EditProjectDialog({
               >
                 Status
               </label>
-              <select
-                id="edit-project-status"
-                disabled={busy}
-                aria-invalid={Boolean(errors.status)}
-                className="flex h-9 w-full rounded-xl border border-input bg-background px-3 text-sm text-foreground transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:opacity-50"
-                {...register("status")}
-              >
-                <option value="planning">Planning</option>
-                <option value="on_hold">On Hold</option>
-                <option value="completed">Completed</option>
-              </select>
+              <Controller
+                name="status"
+                control={control}
+                render={({ field }) => (
+                  <SelectDropdown
+                    id="edit-project-status"
+                    value={field.value ?? "planning"}
+                    onChange={field.onChange}
+                    disabled={busy}
+                    invalid={Boolean(errors.status)}
+                    className="h-9"
+                    options={[
+                      { value: "planning", label: "Planning" },
+                      { value: "on_hold", label: "On Hold" },
+                      { value: "completed", label: "Completed" },
+                    ]}
+                  />
+                )}
+              />
               {errors.status && (
                 <p className="text-xs text-destructive">
                   {errors.status.message}
@@ -200,17 +211,19 @@ export function EditProjectDialog({
               >
                 Due Date
               </label>
-              <input
-                id="edit-project-due-date"
-                type="date"
-                disabled={busy}
-                aria-invalid={Boolean(errors.dueDate)}
-                className={cn(
-                  "flex h-9 w-full rounded-xl border border-input bg-background px-3.5 text-sm text-foreground transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:opacity-50",
-                  errors.dueDate &&
-                    "border-destructive focus-visible:border-destructive focus-visible:ring-destructive/25"
+              <Controller
+                name="dueDate"
+                control={control}
+                render={({ field }) => (
+                  <DatePicker
+                    id="edit-project-due-date"
+                    value={field.value ?? ""}
+                    onChange={field.onChange}
+                    disabled={busy}
+                    invalid={Boolean(errors.dueDate)}
+                    className="h-9"
+                  />
                 )}
-                {...register("dueDate")}
               />
               {errors.dueDate && (
                 <p className="text-xs text-destructive">

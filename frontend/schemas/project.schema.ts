@@ -11,6 +11,18 @@ export const createProjectSchema = z.object({
     .trim()
     .max(5000, "Description must be at most 5000 characters")
     .optional(),
+  status: z
+    .enum(["planning", "on_hold", "completed"], {
+      error: "Invalid project status",
+    })
+    .optional(),
+  dueDate: z
+    .string()
+    .refine(
+      (value) => value === "" || /^\d{4}-\d{2}-\d{2}$/.test(value),
+      "Invalid due date"
+    )
+    .optional(),
 });
 
 export const updateProjectSchema = z.object({

@@ -1,0 +1,2 @@
+ALTER TYPE "notification_type" ADD VALUE 'project_member_role_changed' BEFORE 'task_assigned';--> statement-breakpoint
+ALTER TYPE "notification_type" ADD VALUE 'project_member_removed' BEFORE 'task_assigned';

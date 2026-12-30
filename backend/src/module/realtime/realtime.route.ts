@@ -5,7 +5,7 @@ import type { AppEnv } from "../../types/hono";
 import { realtimeHub, type RealtimeClient } from "./realtime.hub";
 import type { RealtimeEventMap, RealtimeEventName } from "./realtime.types";
 
-const HEARTBEAT_INTERVAL_MS = 25_000;
+const HEARTBEAT_INTERVAL_MS = 15_000;
 
 export const realtimeRouter = new Hono<AppEnv>();
 
@@ -17,6 +17,14 @@ realtimeRouter.get("/", (c) => {
   return streamSSE(c, async (stream) => {
     let closed = false;
     let eventCounter = 0;
+    let resolveDone: (() => void) | null = null;
+
+    const closeStream = () => {
+      if (closed) return;
+      closed = true;
+      void stream.close();
+      resolveDone?.();
+    };
 
     const client: RealtimeClient = {
       id: crypto.randomUUID(),
@@ -34,13 +42,10 @@ realtimeRouter.get("/", (c) => {
             data: JSON.stringify(data),
           });
         } catch {
-          closed = true;
+          closeStream();
         }
       },
-      close: () => {
-        closed = true;
-        void stream.close();
-      },
+      close: closeStream,
     };
 
     const unregister = realtimeHub.register(client);
@@ -50,19 +55,33 @@ realtimeRouter.get("/", (c) => {
       connectedAt: new Date().toISOString(),
     });
 
+    const tokenExp = c.get("tokenExp");
+
     const heartbeat = setInterval(() => {
       if (closed) return;
+      if (
+        typeof tokenExp === "number" &&
+        Math.floor(Date.now() / 1000) >= tokenExp
+      ) {
+        closeStream();
+        return;
+      }
       void stream
         .writeSSE({
           event: "ping",
           data: "",
         })
         .catch(() => {
-          closed = true;
+          closeStream();
         });
     }, HEARTBEAT_INTERVAL_MS);
 
     await new Promise<void>((resolve) => {
+      resolveDone = resolve;
+      if (closed) {
+        resolve();
+        return;
+      }
       stream.onAbort(() => {
         closed = true;
         resolve();

@@ -19,29 +19,33 @@ async function assertProjectTaskMember(
   taskId: string,
   requesterId: string,
 ) {
-  const [task] = await db
-    .select({
-      id: tasksTable.id,
-      projectId: tasksTable.projectId,
-    })
-    .from(tasksTable)
-    .where(and(eq(tasksTable.id, taskId), eq(tasksTable.projectId, projectId)))
-    .limit(1);
+  const [[task], [membership]] = await Promise.all([
+    db
+      .select({
+        id: tasksTable.id,
+        projectId: tasksTable.projectId,
+        title: tasksTable.title,
+        assignedTo: tasksTable.assignedTo,
+        createdBy: tasksTable.createdBy,
+      })
+      .from(tasksTable)
+      .where(and(eq(tasksTable.id, taskId), eq(tasksTable.projectId, projectId)))
+      .limit(1),
+    db
+      .select({ role: projectMembersTable.role })
+      .from(projectMembersTable)
+      .where(
+        and(
+          eq(projectMembersTable.projectId, projectId),
+          eq(projectMembersTable.userId, requesterId),
+        ),
+      )
+      .limit(1),
+  ]);
 
   if (!task) {
     throw new ApiError(STATUS_CODES.NOT_FOUND, "Task not found");
   }
-
-  const [membership] = await db
-    .select({ role: projectMembersTable.role })
-    .from(projectMembersTable)
-    .where(
-      and(
-        eq(projectMembersTable.projectId, projectId),
-        eq(projectMembersTable.userId, requesterId),
-      ),
-    )
-    .limit(1);
 
   if (!membership) {
     throw new ApiError(
@@ -99,17 +103,14 @@ export async function createTaskCommentService({
   authorId: string;
   content: string;
 }) {
-  await assertProjectTaskMember(projectId, taskId, authorId);
-
-  const [taskInfo] = await db
-    .select({
-      title: tasksTable.title,
-      assignedTo: tasksTable.assignedTo,
-      createdBy: tasksTable.createdBy,
-    })
-    .from(tasksTable)
-    .where(and(eq(tasksTable.id, taskId), eq(tasksTable.projectId, projectId)))
-    .limit(1);
+  const [{ task: taskInfo }, [commentAuthor]] = await Promise.all([
+    assertProjectTaskMember(projectId, taskId, authorId),
+    db
+      .select({ id: usersTable.id, username: usersTable.username })
+      .from(usersTable)
+      .where(eq(usersTable.id, authorId))
+      .limit(1),
+  ]);
 
   const { created, createdNotifications } = await db.transaction(async (tx) => {
     const [comment] = await tx
@@ -149,7 +150,9 @@ export async function createTaskCommentService({
           actorId: authorId,
           type: NOTIFICATION_TYPE.TASK_COMMENT_ADDED,
           title: "New Task Comment",
-          message: `New comment on "${taskInfo.title}".`,
+          message: commentAuthor
+            ? `@${commentAuthor.username} commented on "${taskInfo.title}".`
+            : `Someone commented on "${taskInfo.title}".`,
           projectId,
           taskId,
         })),
@@ -167,15 +170,6 @@ export async function createTaskCommentService({
   });
   void emitNotificationsCreated(createdNotifications);
 
-  const [author] = await db
-    .select({
-      id: usersTable.id,
-      username: usersTable.username,
-    })
-    .from(usersTable)
-    .where(eq(usersTable.id, authorId))
-    .limit(1);
-
   return {
     id: created.id,
     taskId: created.taskId,
@@ -184,7 +178,9 @@ export async function createTaskCommentService({
     isEdited: created.isEdited,
     createdAt: created.createdAt,
     updatedAt: created.updatedAt,
-    author: author ?? { id: authorId, username: "unknown" },
+    author: commentAuthor
+      ? { id: commentAuthor.id, username: commentAuthor.username }
+      : { id: authorId, username: "unknown" },
   };
 }
 

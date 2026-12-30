@@ -16,6 +16,9 @@ export type RealtimeEventMap = {
   "notification:deleted": {
     notificationId: string;
   };
+  "notification:cleared": {
+    deletedCount: number;
+  };
   "comment:created": {
     projectId: string;
     taskId: string;
@@ -59,12 +62,23 @@ export type RealtimeEventMap = {
     taskId: string;
     eventType: string;
   };
+  "project:created": {
+    projectId: string;
+  };
   "project:updated": {
+    projectId: string;
+  };
+  "project:deleted": {
     projectId: string;
   };
   "membership:changed": {
     projectId: string;
     userId: string;
+  };
+  "invitation:updated": {
+    projectId: string;
+    invitationId: string;
+    status: string;
   };
 };
 

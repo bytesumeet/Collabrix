@@ -47,6 +47,7 @@ async function createVerifiedTestUser(label: string): Promise<TestUser> {
       username: user.username,
       email: user.email,
       isEmailVerified: true,
+      tokenVersion: 0,
       exp: Math.floor(Date.now() / 1000) + 3600,
     },
     JWT_ACCESS_TOKEN_SECRET,

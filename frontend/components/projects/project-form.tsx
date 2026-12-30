@@ -2,7 +2,9 @@
 
 import * as React from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
+import { DatePicker } from "@/components/ui/date-picker";
+import { SelectDropdown } from "@/components/ui/select-dropdown";
 import { RiAlertLine, RiLoader4Line } from "@remixicon/react";
 import { Button } from "@/components/ui/button";
 import { ApiClientError } from "@/lib/api-client";
@@ -27,6 +29,7 @@ export function ProjectForm({
 
   const {
     register,
+    control,
     handleSubmit,
     setError,
     formState: { errors, isSubmitting },
@@ -35,6 +38,8 @@ export function ProjectForm({
     defaultValues: {
       title: "",
       description: "",
+      status: "planning",
+      dueDate: "",
     },
   });
 
@@ -45,7 +50,12 @@ export function ProjectForm({
     } catch (error) {
       if (error instanceof ApiClientError) {
         const field = error.data?.field;
-        if (field === "title" || field === "description") {
+        if (
+          field === "title" ||
+          field === "description" ||
+          field === "status" ||
+          field === "dueDate"
+        ) {
           setError(field, { message: error.message });
         } else {
           setServerError(error.message);
@@ -136,6 +146,66 @@ export function ProjectForm({
             {errors.description.message}
           </p>
         )}
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <label
+            htmlFor="project-status"
+            className="text-sm font-medium text-foreground"
+          >
+            Status
+          </label>
+          <Controller
+            name="status"
+            control={control}
+            render={({ field }) => (
+              <SelectDropdown
+                id="project-status"
+                value={field.value ?? "planning"}
+                onChange={field.onChange}
+                disabled={busy}
+                invalid={Boolean(errors.status)}
+                options={[
+                  { value: "planning", label: "Planning" },
+                  { value: "on_hold", label: "On Hold" },
+                  { value: "completed", label: "Completed" },
+                ]}
+              />
+            )}
+          />
+          {errors.status && (
+            <p className="text-xs text-destructive">{errors.status.message}</p>
+          )}
+        </div>
+
+        <div className="space-y-1.5">
+          <label
+            htmlFor="project-due-date"
+            className="text-sm font-medium text-foreground"
+          >
+            Due Date{" "}
+            <span className="text-xs font-normal text-muted-foreground">
+              (optional)
+            </span>
+          </label>
+          <Controller
+            name="dueDate"
+            control={control}
+            render={({ field }) => (
+              <DatePicker
+                id="project-due-date"
+                value={field.value ?? ""}
+                onChange={field.onChange}
+                disabled={busy}
+                invalid={Boolean(errors.dueDate)}
+              />
+            )}
+          />
+          {errors.dueDate && (
+            <p className="text-xs text-destructive">{errors.dueDate.message}</p>
+          )}
+        </div>
       </div>
 
       <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">

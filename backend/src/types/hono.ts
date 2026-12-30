@@ -9,5 +9,6 @@ export type AuthUser = {
 export type AppEnv = {
   Variables: {
     user: AuthUser;
+    tokenExp?: number;
   };
 };

@@ -1,0 +1,46 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "c4827c74-1e3d-4724-be8d-f801571bced8",
+  "prevIds": [
+    "9c24bd5c-14a4-4730-8c81-de06a3b19ca5"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "notification_type"
+      ],
+      "writes": [
+        "s|enum|public.notification_type"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"public\",\"notification_type\"]",
+      "set": {
+        "values": [
+          "project_invitation_received",
+          "project_member_added",
+          "project_member_role_changed",
+          "project_member_removed",
+          "task_assigned",
+          "task_assignment_changed",
+          "task_status_changed",
+          "task_comment_added",
+          "task_submission_received",
+          "task_submission_approved",
+          "task_submission_changes_requested"
+        ]
+      }
+    }
+  ]
+}

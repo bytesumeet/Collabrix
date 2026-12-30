@@ -55,6 +55,7 @@ describe("Invitation emailSent status handling", () => {
           username: owner.username,
           email: owner.email,
           isEmailVerified: true,
+          tokenVersion: 0,
           exp: Math.floor(Date.now() / 1000) + 3600,
         },
         JWT_ACCESS_TOKEN_SECRET,

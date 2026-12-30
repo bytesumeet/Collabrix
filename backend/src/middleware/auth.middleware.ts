@@ -58,6 +58,7 @@ export const authMiddleware = async (c: Context<AppEnv>, next: Next) => {
       username: usersTable.username,
       email: usersTable.email,
       isEmailVerified: usersTable.isEmailVerified,
+      tokenVersion: usersTable.tokenVersion,
       createdAt: usersTable.createdAt,
     })
     .from(usersTable)
@@ -68,6 +69,18 @@ export const authMiddleware = async (c: Context<AppEnv>, next: Next) => {
     throw new ApiError(STATUS_CODES.UNAUTHORIZED, "Unauthorized Request");
   }
 
-  c.set("user", user);
+  const tokenVersion = decodedTokenInfo.tokenVersion;
+  if (typeof tokenVersion !== "number" || tokenVersion !== user.tokenVersion) {
+    throw new ApiError(STATUS_CODES.UNAUTHORIZED, "Unauthorized Request");
+  }
+
+  c.set("user", {
+    id: user.id,
+    username: user.username,
+    email: user.email,
+    isEmailVerified: user.isEmailVerified,
+    createdAt: user.createdAt,
+  });
+  c.set("tokenExp", decodedTokenInfo.exp);
   await next();
 };

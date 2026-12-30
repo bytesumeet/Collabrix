@@ -1,5 +1,5 @@
 import { sign, verify } from "hono/jwt";
-import { and, eq, ne, or } from "drizzle-orm";
+import { and, eq, ne, or, sql } from "drizzle-orm";
 import { usersTable } from "../../db/schema/user.schema";
 import type { IUser, INewUser } from "../../db/schema/user.schema";
 import {
@@ -64,6 +64,7 @@ async function generateAccessAndRefreshToken(
       username: usersTable.username,
       email: usersTable.email,
       isEmailVerified: usersTable.isEmailVerified,
+      tokenVersion: usersTable.tokenVersion,
     })
     .from(usersTable)
     .where(eq(usersTable.id, userId))
@@ -80,6 +81,7 @@ async function generateAccessAndRefreshToken(
       username: user.username,
       email: user.email,
       isEmailVerified: user.isEmailVerified,
+      tokenVersion: user.tokenVersion,
       exp: now + ACCESS_TOKEN_TTL_SECONDS,
     },
     JWT_ACCESS_TOKEN_SECRET,
@@ -88,6 +90,7 @@ async function generateAccessAndRefreshToken(
   const refreshToken = await sign(
     {
       sub: user.id,
+      tokenVersion: user.tokenVersion,
       exp: now + REFRESH_TOKEN_TTL_SECONDS,
     },
     JWT_REFRESH_TOKEN_SECRET,
@@ -186,7 +189,13 @@ export async function loginUserService({ email, password }: LoginUserInput) {
 }
 
 export async function logoutUserService(userId: string) {
-  await db.update(usersTable).set({ refreshToken: null }).where(eq(usersTable.id, userId));
+  await db
+    .update(usersTable)
+    .set({
+      refreshToken: null,
+      tokenVersion: sql`${usersTable.tokenVersion} + 1`,
+    })
+    .where(eq(usersTable.id, userId));
   realtimeHub.disconnectUser(userId);
 }
 
@@ -216,8 +225,26 @@ export async function refreshAccessTokenService(incomingRefreshToken: string) {
     throw new ApiError(STATUS_CODES.UNAUTHORIZED, "Unauthorized");
   }
 
+  const tokenVersion = decodedTokenInfo.tokenVersion;
+  if (typeof tokenVersion !== "number" || tokenVersion !== user.tokenVersion) {
+    throw new ApiError(STATUS_CODES.UNAUTHORIZED, "Unauthorized");
+  }
+
   const { accessToken, refreshToken } = await generateAccessAndRefreshToken(userId);
-  await db.update(usersTable).set({ refreshToken }).where(eq(usersTable.id, user.id));
+  const [rotated] = await db
+    .update(usersTable)
+    .set({ refreshToken })
+    .where(
+      and(
+        eq(usersTable.id, user.id),
+        eq(usersTable.refreshToken, incomingRefreshToken),
+      ),
+    )
+    .returning({ id: usersTable.id });
+
+  if (!rotated) {
+    throw new ApiError(STATUS_CODES.UNAUTHORIZED, "Unauthorized");
+  }
 
   return { accessToken, refreshToken };
 }
@@ -273,6 +300,7 @@ export async function resendVerificationEmailService({ email }: ResendVerificati
       username: usersTable.username,
       email: usersTable.email,
       isEmailVerified: usersTable.isEmailVerified,
+      tokenVersion: usersTable.tokenVersion,
     })
     .from(usersTable)
     .where(eq(usersTable.email, email))
@@ -372,8 +400,11 @@ export async function resetPasswordService(token: string, { password }: ResetPas
       forgotPasswordToken: null,
       forgotPasswordTokenExpiry: null,
       refreshToken: null,
+      tokenVersion: sql`${usersTable.tokenVersion} + 1`,
     })
     .where(eq(usersTable.id, user.id));
+
+  realtimeHub.disconnectUser(user.id);
 }
 
 export async function changePasswordService(
@@ -405,6 +436,7 @@ export async function changePasswordService(
     .set({
       password: hashedPassword,
       refreshToken: null,
+      tokenVersion: sql`${usersTable.tokenVersion} + 1`,
     })
     .where(eq(usersTable.id, user.id));
 

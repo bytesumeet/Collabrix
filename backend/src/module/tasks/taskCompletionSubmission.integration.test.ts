@@ -46,6 +46,7 @@ async function createVerifiedUser(label: string): Promise<TestUser> {
     {
       sub: user.id,
       email: user.email,
+      tokenVersion: 0,
       exp: Math.floor(Date.now() / 1000) + 3600,
     },
     JWT_ACCESS_TOKEN_SECRET,
@@ -310,5 +311,72 @@ describe("Enforce Work Submission Before Task Completion", () => {
       },
     );
     expect(recompleteRes.status).toBe(200);
+  }, 15000);
+
+  it("rejects task creation and update when task dueDate is after project dueDate", async () => {
+    const projectRes = await app.request("/api/v1/projects", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Cookie: owner.cookie,
+      },
+      body: JSON.stringify({
+        title: `Deadline Bounded Project ${suffix}`,
+        dueDate: "2027-01-10",
+      }),
+    });
+    expect(projectRes.status).toBe(201);
+    const projectBody = await projectRes.json();
+    const boundedProjectId = projectBody.data.id as string;
+    createdProjectIds.push(boundedProjectId);
+
+    // Create task with dueDate after project deadline -> 400
+    const badCreateRes = await app.request(
+      `/api/v1/projects/${boundedProjectId}/tasks`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Cookie: owner.cookie,
+        },
+        body: JSON.stringify({
+          title: "Late Task",
+          dueDate: "2027-01-15",
+        }),
+      },
+    );
+    expect(badCreateRes.status).toBe(400);
+
+    // Create task on same day as project deadline -> 201
+    const okCreateRes = await app.request(
+      `/api/v1/projects/${boundedProjectId}/tasks`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Cookie: owner.cookie,
+        },
+        body: JSON.stringify({
+          title: "On-time Task",
+          dueDate: "2027-01-10",
+        }),
+      },
+    );
+    expect(okCreateRes.status).toBe(201);
+    const okTask = (await okCreateRes.json()) as { data: { id: string } };
+
+    // Update task dueDate past project deadline -> 400
+    const badUpdateRes = await app.request(
+      `/api/v1/projects/${boundedProjectId}/tasks/${okTask.data.id}`,
+      {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Cookie: owner.cookie,
+        },
+        body: JSON.stringify({ dueDate: "2027-01-12" }),
+      },
+    );
+    expect(badUpdateRes.status).toBe(400);
   }, 15000);
 });

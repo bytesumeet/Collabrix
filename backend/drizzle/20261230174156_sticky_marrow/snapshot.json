@@ -1,0 +1,126 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "15cd386f-4fd7-4520-9f71-905cd5489cdb",
+  "prevIds": [
+    "52098a76-b67b-4918-a0a2-1d0f5acda6c0"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "notification_type"
+      ],
+      "writes": [
+        "s|enum|public.notification_type"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "notifications",
+        "dedupeKey"
+      ],
+      "writes": [
+        "s|col|public.notifications.dedupeKey",
+        "n|col|public.notifications.dedupeKey",
+        "e|col|public.notifications.dedupeKey"
+      ],
+      "reads": [
+        "n|tbl|public.notifications",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "notifications",
+        "notifications_dedupe_key_uidx"
+      ],
+      "writes": [
+        "s|idx|public.notifications_dedupe_key_uidx",
+        "n|idx|public.notifications_dedupe_key_uidx",
+        "e|idx|public.notifications_dedupe_key_uidx",
+        "n|rel|public.notifications_dedupe_key_uidx"
+      ],
+      "reads": [
+        "n|tbl|public.notifications",
+        "n|sch|public",
+        "n|col|public.notifications.dedupeKey"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notifications",
+        "name": "dedupeKey",
+        "type": "varchar(200)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notifications",
+        "name": "notifications_dedupe_key_uidx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "dedupeKey",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "\"dedupeKey\" IS NOT NULL",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"public\",\"notification_type\"]",
+      "set": {
+        "values": [
+          "project_invitation_received",
+          "project_member_added",
+          "project_member_role_changed",
+          "project_member_removed",
+          "task_assigned",
+          "task_assignment_changed",
+          "task_status_changed",
+          "task_comment_added",
+          "task_submission_received",
+          "task_submission_approved",
+          "task_submission_changes_requested",
+          "task_due_tomorrow",
+          "task_due_today",
+          "task_overdue"
+        ]
+      }
+    }
+  ]
+}

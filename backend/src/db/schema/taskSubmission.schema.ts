@@ -1,4 +1,5 @@
-import { index, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { index, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import {
   TASK_SUBMISSION_STATUS,
   TASK_SUBMISSION_STATUS_VALUES,
@@ -44,6 +45,14 @@ export const taskSubmissionsTable = pgTable(
     index("task_submissions_project_id_idx").on(table.projectId),
     index("task_submissions_submitter_id_idx").on(table.submitterId),
     index("task_submissions_status_idx").on(table.reviewStatus),
+    index("task_submissions_task_submitted_created_idx").on(
+      table.taskId,
+      table.submittedAt,
+      table.createdAt,
+    ),
+    uniqueIndex("task_submissions_active_task_uidx")
+      .on(table.taskId)
+      .where(sql`${table.reviewStatus} IN ('pending_review', 'approved')`),
   ],
 );
 

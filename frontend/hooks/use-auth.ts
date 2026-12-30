@@ -65,7 +65,7 @@ export function useSignOut() {
     mutationFn: () => authService.signOut(),
     onSettled: () => {
       clearUser();
-      queryClient.removeQueries({ queryKey: AUTH_QUERY_KEY });
+      queryClient.clear();
     },
   });
 }

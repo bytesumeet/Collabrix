@@ -1,0 +1,421 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "10247ff2-5078-43a5-9c53-b44f5e4cdd0a",
+  "prevIds": [
+    "15cd386f-4fd7-4520-9f71-905cd5489cdb"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "notifications",
+        "notifications_recipient_created_idx"
+      ],
+      "writes": [
+        "s|idx|public.notifications_recipient_created_idx",
+        "n|idx|public.notifications_recipient_created_idx",
+        "e|idx|public.notifications_recipient_created_idx",
+        "n|rel|public.notifications_recipient_created_idx"
+      ],
+      "reads": [
+        "n|tbl|public.notifications",
+        "n|sch|public",
+        "n|col|public.notifications.recipientId",
+        "n|col|public.notifications.createdAt"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "tasks",
+        "tasks_project_created_idx"
+      ],
+      "writes": [
+        "s|idx|public.tasks_project_created_idx",
+        "n|idx|public.tasks_project_created_idx",
+        "e|idx|public.tasks_project_created_idx",
+        "n|rel|public.tasks_project_created_idx"
+      ],
+      "reads": [
+        "n|tbl|public.tasks",
+        "n|sch|public",
+        "n|col|public.tasks.projectId",
+        "n|col|public.tasks.createdAt"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "tasks",
+        "tasks_assigned_updated_idx"
+      ],
+      "writes": [
+        "s|idx|public.tasks_assigned_updated_idx",
+        "n|idx|public.tasks_assigned_updated_idx",
+        "e|idx|public.tasks_assigned_updated_idx",
+        "n|rel|public.tasks_assigned_updated_idx"
+      ],
+      "reads": [
+        "n|tbl|public.tasks",
+        "n|sch|public",
+        "n|col|public.tasks.assignedTo",
+        "n|col|public.tasks.updatedAt"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "tasks",
+        "tasks_active_due_date_idx"
+      ],
+      "writes": [
+        "s|idx|public.tasks_active_due_date_idx",
+        "n|idx|public.tasks_active_due_date_idx",
+        "e|idx|public.tasks_active_due_date_idx",
+        "n|rel|public.tasks_active_due_date_idx"
+      ],
+      "reads": [
+        "n|tbl|public.tasks",
+        "n|sch|public",
+        "n|col|public.tasks.dueDate"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "task_activities",
+        "task_activities_project_created_idx"
+      ],
+      "writes": [
+        "s|idx|public.task_activities_project_created_idx",
+        "n|idx|public.task_activities_project_created_idx",
+        "e|idx|public.task_activities_project_created_idx",
+        "n|rel|public.task_activities_project_created_idx"
+      ],
+      "reads": [
+        "n|tbl|public.task_activities",
+        "n|sch|public",
+        "n|col|public.task_activities.projectId",
+        "n|col|public.task_activities.createdAt"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "task_activities",
+        "task_activities_task_created_idx"
+      ],
+      "writes": [
+        "s|idx|public.task_activities_task_created_idx",
+        "n|idx|public.task_activities_task_created_idx",
+        "e|idx|public.task_activities_task_created_idx",
+        "n|rel|public.task_activities_task_created_idx"
+      ],
+      "reads": [
+        "n|tbl|public.task_activities",
+        "n|sch|public",
+        "n|col|public.task_activities.taskId",
+        "n|col|public.task_activities.createdAt"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "task_comments",
+        "task_comments_task_created_idx"
+      ],
+      "writes": [
+        "s|idx|public.task_comments_task_created_idx",
+        "n|idx|public.task_comments_task_created_idx",
+        "e|idx|public.task_comments_task_created_idx",
+        "n|rel|public.task_comments_task_created_idx"
+      ],
+      "reads": [
+        "n|tbl|public.task_comments",
+        "n|sch|public",
+        "n|col|public.task_comments.taskId",
+        "n|col|public.task_comments.createdAt"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "task_submissions",
+        "task_submissions_task_submitted_created_idx"
+      ],
+      "writes": [
+        "s|idx|public.task_submissions_task_submitted_created_idx",
+        "n|idx|public.task_submissions_task_submitted_created_idx",
+        "e|idx|public.task_submissions_task_submitted_created_idx",
+        "n|rel|public.task_submissions_task_submitted_created_idx"
+      ],
+      "reads": [
+        "n|tbl|public.task_submissions",
+        "n|sch|public",
+        "n|col|public.task_submissions.taskId",
+        "n|col|public.task_submissions.submittedAt",
+        "n|col|public.task_submissions.createdAt"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notifications",
+        "name": "notifications_recipient_created_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "recipientId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "createdAt",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tasks",
+        "name": "tasks_project_created_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "projectId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "createdAt",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tasks",
+        "name": "tasks_assigned_updated_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "assignedTo",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "updatedAt",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tasks",
+        "name": "tasks_active_due_date_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "dueDate",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"dueDate\" IS NOT NULL AND \"status\" <> 'completed'",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "task_activities",
+        "name": "task_activities_project_created_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "projectId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "createdAt",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "task_activities",
+        "name": "task_activities_task_created_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "taskId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "createdAt",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "task_comments",
+        "name": "task_comments_task_created_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "taskId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "createdAt",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "task_submissions",
+        "name": "task_submissions_task_submitted_created_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "taskId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "submittedAt",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "createdAt",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

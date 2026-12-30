@@ -116,7 +116,10 @@ export async function createProjectInvitationService(
   }
 
   const [existingInvitation] = await db
-    .select({ id: projectInvitationsTable.id })
+    .select({
+      id: projectInvitationsTable.id,
+      expiresAt: projectInvitationsTable.expiresAt,
+    })
     .from(projectInvitationsTable)
     .where(
       and(
@@ -128,10 +131,22 @@ export async function createProjectInvitationService(
     .limit(1);
 
   if (existingInvitation) {
-    throw new ApiError(
-      STATUS_CODES.CONFLICT,
-      "A pending invitation already exists for this user",
-    );
+    if (existingInvitation.expiresAt.getTime() <= Date.now()) {
+      await db
+        .update(projectInvitationsTable)
+        .set({ status: INVITATION_STATUS.EXPIRED })
+        .where(
+          and(
+            eq(projectInvitationsTable.id, existingInvitation.id),
+            eq(projectInvitationsTable.status, INVITATION_STATUS.PENDING),
+          ),
+        );
+    } else {
+      throw new ApiError(
+        STATUS_CODES.CONFLICT,
+        "A pending invitation already exists for this user",
+      );
+    }
   }
 
   const expiresAt = new Date(Date.now() + PROJECT_INVITATION_TTL_MS);
@@ -204,6 +219,16 @@ export async function createProjectInvitationService(
   if (invitationNotification) {
     void emitNotificationsCreated([invitationNotification]);
   }
+  void realtimeHub.emitToProject(projectId, "invitation:updated", {
+    projectId,
+    invitationId: invitation.id,
+    status: invitation.status,
+  });
+  void realtimeHub.emitToUser(targetUser.id, "invitation:updated", {
+    projectId,
+    invitationId: invitation.id,
+    status: invitation.status,
+  });
 
   let emailSent = false;
   try {
@@ -383,6 +408,17 @@ export async function resendProjectInvitationService(
     }
   }
 
+  void realtimeHub.emitToProject(projectId, "invitation:updated", {
+    projectId,
+    invitationId: updatedInvitation.id,
+    status: updatedInvitation.status,
+  });
+  void realtimeHub.emitToUser(existing.invitedUserId, "invitation:updated", {
+    projectId,
+    invitationId: updatedInvitation.id,
+    status: updatedInvitation.status,
+  });
+
   return {
     ...updatedInvitation,
     emailSent,
@@ -421,7 +457,7 @@ export async function revokeProjectInvitationService(
     );
   }
 
-  return db.transaction(async (tx) => {
+  const revoked = await db.transaction(async (tx) => {
     const [revoked] = await tx
       .update(projectInvitationsTable)
       .set({
@@ -456,6 +492,19 @@ export async function revokeProjectInvitationService(
     await touchProjectActivity(tx, projectId);
     return revoked;
   });
+
+  void realtimeHub.emitToProject(projectId, "invitation:updated", {
+    projectId,
+    invitationId: revoked.id,
+    status: revoked.status,
+  });
+  void realtimeHub.emitToUser(revoked.invitedUserId, "invitation:updated", {
+    projectId,
+    invitationId: revoked.id,
+    status: revoked.status,
+  });
+
+  return revoked;
 }
 
 export async function getProjectInvitationByIdService(
@@ -693,6 +742,11 @@ export async function acceptProjectInvitationService(
     projectId: invitation.projectId,
     userId,
   });
+  void realtimeHub.emitToProject(invitation.projectId, "invitation:updated", {
+    projectId: invitation.projectId,
+    invitationId: result.invitation.id,
+    status: result.invitation.status,
+  });
 
   return {
     invitation: result.invitation,
@@ -776,6 +830,17 @@ export async function rejectProjectInvitationService(
       "Invitation is no longer pending or has expired",
     );
   }
+
+  void realtimeHub.emitToProject(invitation.projectId, "invitation:updated", {
+    projectId: invitation.projectId,
+    invitationId: updatedInvitation.id,
+    status: updatedInvitation.status,
+  });
+  void realtimeHub.emitToUser(userId, "invitation:updated", {
+    projectId: invitation.projectId,
+    invitationId: updatedInvitation.id,
+    status: updatedInvitation.status,
+  });
 
   return updatedInvitation;
 }

@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "task_submissions_active_task_uidx" ON "task_submissions" ("taskId") WHERE "reviewStatus" IN ('pending_review', 'approved');

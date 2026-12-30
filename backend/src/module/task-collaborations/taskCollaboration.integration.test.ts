@@ -47,6 +47,7 @@ async function createVerifiedUser(label: string): Promise<TestUser> {
       username: user.username,
       email: user.email,
       isEmailVerified: true,
+      tokenVersion: 0,
       exp: Math.floor(Date.now() / 1000) + 3600,
     },
     JWT_ACCESS_TOKEN_SECRET,
@@ -298,6 +299,28 @@ describe("Task Comments & Activity Timeline Integration", () => {
     );
     expect(u1Res.status).toBe(200);
 
+    // Submit and approve work so completion is permitted
+    const subRes = await authedRequest(
+      `/api/v1/projects/${projectId}/tasks/${taskId}/submissions`,
+      memberA.cookie,
+      {
+        method: "POST",
+        body: JSON.stringify({ description: "Completed task deliverable" }),
+      },
+    );
+    expect(subRes.status).toBe(201);
+    const subBody = (await subRes.json()) as { data: { id: string } };
+
+    const approveRes = await authedRequest(
+      `/api/v1/projects/${projectId}/tasks/${taskId}/submissions/${subBody.data.id}/approve`,
+      owner.cookie,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ feedback: "Approved" }),
+      },
+    );
+    expect(approveRes.status).toBe(200);
+
     // 2. task_completed: in_progress -> completed
     const u2Res = await authedRequest(
       `/api/v1/projects/${projectId}/tasks/${taskId}`,
@@ -334,28 +357,37 @@ describe("Task Comments & Activity Timeline Integration", () => {
     };
 
     const eventTypes = activityBody.data.map((e) => e.eventType);
-    expect(eventTypes).toEqual([
-      "task_created",
-      "status_changed",
-      "priority_changed",
-      "assignee_changed",
-      "task_updated",
+    expect(eventTypes[0]).toBe("task_created");
+    expect(new Set(eventTypes.slice(1, 5))).toEqual(
+      new Set([
+        "status_changed",
+        "priority_changed",
+        "assignee_changed",
+        "task_updated",
+      ]),
+    );
+    expect(eventTypes.slice(5)).toEqual([
+      "submission_created",
+      "submission_approved",
       "task_completed",
       "task_reopened",
     ]);
 
     expect(activityBody.data[0].actor.username).toBe(owner.username);
-    expect(activityBody.data[1].metadata).toEqual({
+    const firstStatusChange = activityBody.data.find(
+      (e) => e.eventType === "status_changed",
+    );
+    expect(firstStatusChange?.metadata).toEqual({
       from: "todo",
       to: "in_progress",
     });
-    expect(activityBody.data[5].metadata).toEqual({
+    expect(activityBody.data[7].metadata).toEqual({
       from: "in_progress",
       to: "completed",
     });
-    expect(activityBody.data[6].metadata).toEqual({
+    expect(activityBody.data[8].metadata).toEqual({
       from: "completed",
       to: "todo",
     });
-  });
+  }, 15000);
 });

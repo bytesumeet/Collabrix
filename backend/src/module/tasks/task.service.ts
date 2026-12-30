@@ -37,6 +37,27 @@ export interface CreateTaskServiceInput {
   dueDate?: Date | null;
 }
 
+function toUtcDateDay(value: Date | string): string {
+  return typeof value === "string"
+    ? value.slice(0, 10)
+    : value.toISOString().slice(0, 10);
+}
+
+function assertTaskDueDateWithinProjectDeadline(
+  taskDueDate: Date | string | null | undefined,
+  projectDueDate: Date | string | null | undefined,
+) {
+  if (!taskDueDate || !projectDueDate) return;
+  const taskDay = toUtcDateDay(taskDueDate);
+  const projectDay = toUtcDateDay(projectDueDate);
+  if (taskDay > projectDay) {
+    throw new ApiError(
+      STATUS_CODES.BAD_REQUEST,
+      `Task due date cannot be after the project deadline (${projectDay})`,
+    );
+  }
+}
+
 export async function createTaskService({
   projectId,
   requesterId,
@@ -47,7 +68,7 @@ export async function createTaskService({
   dueDate,
 }: CreateTaskServiceInput) {
   const [project] = await db
-    .select({ id: projectsTable.id })
+    .select({ id: projectsTable.id, dueDate: projectsTable.dueDate })
     .from(projectsTable)
     .where(eq(projectsTable.id, projectId))
     .limit(1);
@@ -55,6 +76,8 @@ export async function createTaskService({
   if (!project) {
     throw new ApiError(STATUS_CODES.NOT_FOUND, "Project not found");
   }
+
+  assertTaskDueDateWithinProjectDeadline(dueDate, project.dueDate);
 
   const [requesterMembership] = await db
     .select({ role: projectMembersTable.role })
@@ -405,6 +428,16 @@ export async function updateTaskService({
     }
   }
 
+  if (dueDate !== undefined && dueDate !== null) {
+    const [project] = await db
+      .select({ dueDate: projectsTable.dueDate })
+      .from(projectsTable)
+      .where(eq(projectsTable.id, task.projectId))
+      .limit(1);
+
+    assertTaskDueDateWithinProjectDeadline(dueDate, project?.dueDate);
+  }
+
   if (assignedTo !== undefined && assignedTo !== null) {
     const [assigneeMembership] = await db
       .select({ id: projectMembersTable.id })
@@ -427,27 +460,28 @@ export async function updateTaskService({
 
   const { result, activityEventTypes, emittedNotifications } =
     await db.transaction(async (tx) => {
-    let latestSubmissionStatus: TaskSubmissionStatus | null = null;
+    const [latestSubmission] = await tx
+      .select({
+        id: taskSubmissionsTable.id,
+        reviewStatus: taskSubmissionsTable.reviewStatus,
+      })
+      .from(taskSubmissionsTable)
+      .where(
+        and(
+          eq(taskSubmissionsTable.taskId, task.id),
+          eq(taskSubmissionsTable.projectId, task.projectId),
+        ),
+      )
+      .orderBy(
+        desc(taskSubmissionsTable.submittedAt),
+        desc(taskSubmissionsTable.createdAt),
+      )
+      .limit(1);
+
+    const latestSubmissionStatus: TaskSubmissionStatus | null =
+      latestSubmission?.reviewStatus ?? null;
 
     if (status === TASK_STATUS.COMPLETED) {
-      const [latestSubmission] = await tx
-        .select({
-          id: taskSubmissionsTable.id,
-          reviewStatus: taskSubmissionsTable.reviewStatus,
-        })
-        .from(taskSubmissionsTable)
-        .where(
-          and(
-            eq(taskSubmissionsTable.taskId, task.id),
-            eq(taskSubmissionsTable.projectId, task.projectId),
-          ),
-        )
-        .orderBy(
-          desc(taskSubmissionsTable.submittedAt),
-          desc(taskSubmissionsTable.createdAt),
-        )
-        .limit(1);
-
       if (
         !latestSubmission ||
         latestSubmission.reviewStatus !== TASK_SUBMISSION_STATUS.APPROVED
@@ -457,8 +491,6 @@ export async function updateTaskService({
           "Task cannot be completed until its work submission has been approved.",
         );
       }
-
-      latestSubmissionStatus = latestSubmission.reviewStatus;
     }
 
     const [updatedTask] = await tx

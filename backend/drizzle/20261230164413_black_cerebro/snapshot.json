@@ -1,0 +1,56 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "52098a76-b67b-4918-a0a2-1d0f5acda6c0",
+  "prevIds": [
+    "e8310711-4a13-45de-b8cc-8feace788568"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "task_submissions",
+        "task_submissions_active_task_uidx"
+      ],
+      "writes": [
+        "s|idx|public.task_submissions_active_task_uidx",
+        "n|idx|public.task_submissions_active_task_uidx",
+        "e|idx|public.task_submissions_active_task_uidx",
+        "n|rel|public.task_submissions_active_task_uidx"
+      ],
+      "reads": [
+        "n|tbl|public.task_submissions",
+        "n|sch|public",
+        "n|col|public.task_submissions.taskId"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "task_submissions",
+        "name": "task_submissions_active_task_uidx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "taskId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "\"reviewStatus\" IN ('pending_review', 'approved')",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

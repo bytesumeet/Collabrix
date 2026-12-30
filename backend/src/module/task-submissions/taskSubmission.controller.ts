@@ -1,6 +1,7 @@
 import type { Context } from "hono";
 import { STATUS_CODES } from "../../constants";
 import type { AppEnv } from "../../types/hono";
+import { ApiError } from "../../utils/apiError.util";
 import { ApiResponse } from "../../utils/apiResponse.util";
 import { taskIdParamSchema } from "../tasks/task.validation";
 import {
@@ -129,7 +130,7 @@ export const approveTaskSubmission = async (c: Context<AppEnv>) => {
     try {
       parsedJson = JSON.parse(rawBody);
     } catch {
-      parsedJson = {};
+      throw new ApiError(STATUS_CODES.BAD_REQUEST, "Invalid JSON payload");
     }
     const validated = approveTaskSubmissionSchema.safeParse(parsedJson);
     if (!validated.success) {

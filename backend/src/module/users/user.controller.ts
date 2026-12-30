@@ -176,6 +176,7 @@ export const changePassword = async (c: Context<AppEnv>) => {
   const user = c.get("user");
   const payload = await parseValidatedBody(c, changePasswordSchema);
   await changePasswordService(user.id, payload);
+  clearAuthCookies(c);
 
   return c.json(
     new ApiResponse(STATUS_CODES.OK, "Password changed successfully"),

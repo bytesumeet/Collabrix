@@ -14,6 +14,14 @@ import { taskActivitiesTable } from "../../db/schema/taskActivity.schema";
 import { taskSubmissionsTable } from "../../db/schema/taskSubmission.schema";
 import { usersTable } from "../../db/schema/user.schema";
 import { ApiError } from "../../utils/apiError.util";
+
+function isUniqueConstraintError(error: unknown): boolean {
+  if (!error || typeof error !== "object") {
+    return false;
+  }
+  const err = error as { code?: string; cause?: { code?: string } };
+  return err.code === "23505" || err.cause?.code === "23505";
+}
 import {
   createNotification,
   createNotifications,
@@ -33,31 +41,32 @@ async function assertProjectTaskMember(
   taskId: string,
   requesterId: string,
 ) {
-  const [task] = await db
-    .select({
-      id: tasksTable.id,
-      projectId: tasksTable.projectId,
-      title: tasksTable.title,
-      assignedTo: tasksTable.assignedTo,
-    })
-    .from(tasksTable)
-    .where(and(eq(tasksTable.id, taskId), eq(tasksTable.projectId, projectId)))
-    .limit(1);
+  const [[task], [membership]] = await Promise.all([
+    db
+      .select({
+        id: tasksTable.id,
+        projectId: tasksTable.projectId,
+        title: tasksTable.title,
+        assignedTo: tasksTable.assignedTo,
+      })
+      .from(tasksTable)
+      .where(and(eq(tasksTable.id, taskId), eq(tasksTable.projectId, projectId)))
+      .limit(1),
+    db
+      .select({ role: projectMembersTable.role })
+      .from(projectMembersTable)
+      .where(
+        and(
+          eq(projectMembersTable.projectId, projectId),
+          eq(projectMembersTable.userId, requesterId),
+        ),
+      )
+      .limit(1),
+  ]);
 
   if (!task) {
     throw new ApiError(STATUS_CODES.NOT_FOUND, "Task not found");
   }
-
-  const [membership] = await db
-    .select({ role: projectMembersTable.role })
-    .from(projectMembersTable)
-    .where(
-      and(
-        eq(projectMembersTable.projectId, projectId),
-        eq(projectMembersTable.userId, requesterId),
-      ),
-    )
-    .limit(1);
 
   if (!membership) {
     throw new ApiError(
@@ -92,25 +101,32 @@ async function getProjectReviewerIds(
   projectId: string,
   taskAssignedTo: string | null,
 ): Promise<string[]> {
-  const assignedToAdmin = await isAssignedToProjectAdmin(
-    projectId,
-    taskAssignedTo,
-  );
-  const allowedRoles = assignedToAdmin
-    ? [PROJECT_ROLE.OWNER]
-    : [PROJECT_ROLE.OWNER, PROJECT_ROLE.ADMIN];
-
   const reviewers = await db
-    .select({ userId: projectMembersTable.userId })
+    .select({
+      userId: projectMembersTable.userId,
+      role: projectMembersTable.role,
+    })
     .from(projectMembersTable)
     .where(
       and(
         eq(projectMembersTable.projectId, projectId),
-        inArray(projectMembersTable.role, allowedRoles),
+        inArray(projectMembersTable.role, [
+          PROJECT_ROLE.OWNER,
+          PROJECT_ROLE.ADMIN,
+        ]),
       ),
     );
 
-  return reviewers.map((reviewer) => reviewer.userId);
+  const assignedToAdmin = Boolean(
+    taskAssignedTo &&
+      reviewers.some(
+        (r) => r.userId === taskAssignedTo && r.role === PROJECT_ROLE.ADMIN,
+      ),
+  );
+
+  return reviewers
+    .filter((r) => (assignedToAdmin ? r.role === PROJECT_ROLE.OWNER : true))
+    .map((reviewer) => reviewer.userId);
 }
 
 async function assertCanReviewTaskSubmission(
@@ -129,12 +145,13 @@ async function assertCanReviewTaskSubmission(
     );
   }
 
-  const targetUserId = taskAssignedTo ?? submitterId;
-  const assignedToAdmin = await isAssignedToProjectAdmin(
-    projectId,
-    targetUserId,
-  );
-  if (assignedToAdmin && requesterRole !== PROJECT_ROLE.OWNER) {
+  const [assignedToAdmin, submittedByAdmin] = await Promise.all([
+    isAssignedToProjectAdmin(projectId, taskAssignedTo),
+    submitterId !== taskAssignedTo
+      ? isAssignedToProjectAdmin(projectId, submitterId)
+      : Promise.resolve(false),
+  ]);
+  if ((assignedToAdmin || submittedByAdmin) && requesterRole !== PROJECT_ROLE.OWNER) {
     throw new ApiError(
       STATUS_CODES.FORBIDDEN,
       "Submissions for tasks assigned to a project admin can only be reviewed by the project owner",
@@ -383,46 +400,59 @@ export async function createTaskSubmissionService(
 
   const now = new Date();
 
-  const { created, createdNotifications } = await db.transaction(async (tx) => {
-    const [inserted] = await tx
-      .insert(taskSubmissionsTable)
-      .values({
+  let created: Awaited<ReturnType<typeof getHydratedSubmission>>;
+  let createdNotifications: Awaited<ReturnType<typeof createNotifications>>;
+
+  try {
+    ({ created, createdNotifications } = await db.transaction(async (tx) => {
+      const [inserted] = await tx
+        .insert(taskSubmissionsTable)
+        .values({
+          taskId,
+          projectId,
+          submitterId: requesterId,
+          description,
+          reviewStatus: TASK_SUBMISSION_STATUS.PENDING_REVIEW,
+          submittedAt: now,
+        })
+        .returning({ id: taskSubmissionsTable.id });
+
+      const notifs = await createNotifications(
+        tx,
+        reviewerIds.map((reviewerId) => ({
+          recipientId: reviewerId,
+          actorId: requesterId,
+          type: NOTIFICATION_TYPE.TASK_SUBMISSION_RECEIVED,
+          title: "Review Required: Work Submitted",
+          message: `Work was submitted for "${task.title}" and is waiting for your review.`,
+          projectId,
+          taskId,
+          submissionId: inserted.id,
+        })),
+      );
+
+      await tx.insert(taskActivitiesTable).values({
         taskId,
         projectId,
-        submitterId: requesterId,
-        description,
-        reviewStatus: TASK_SUBMISSION_STATUS.PENDING_REVIEW,
-        submittedAt: now,
-      })
-      .returning({ id: taskSubmissionsTable.id });
-
-    const notifs = await createNotifications(
-      tx,
-      reviewerIds.map((reviewerId) => ({
-        recipientId: reviewerId,
         actorId: requesterId,
-        type: NOTIFICATION_TYPE.TASK_SUBMISSION_RECEIVED,
-        title: "Review Required: Work Submitted",
-        message: `Work was submitted for "${task.title}" and is waiting for your review.`,
-        projectId,
-        taskId,
-        submissionId: inserted.id,
-      })),
-    );
+        eventType: TASK_ACTIVITY_EVENT.SUBMISSION_CREATED,
+        metadata: { submissionId: inserted.id },
+      });
 
-    await tx.insert(taskActivitiesTable).values({
-      taskId,
-      projectId,
-      actorId: requesterId,
-      eventType: TASK_ACTIVITY_EVENT.SUBMISSION_CREATED,
-      metadata: { submissionId: inserted.id },
-    });
+      await touchProjectActivity(tx, projectId);
 
-    await touchProjectActivity(tx, projectId);
-
-    const hydrated = await getHydratedSubmission(tx, inserted.id);
-    return { created: hydrated, createdNotifications: notifs };
-  });
+      const hydrated = await getHydratedSubmission(tx, inserted.id);
+      return { created: hydrated, createdNotifications: notifs };
+    }));
+  } catch (error) {
+    if (isUniqueConstraintError(error)) {
+      throw new ApiError(
+        STATUS_CODES.CONFLICT,
+        "An active submission already exists for this task",
+      );
+    }
+    throw error;
+  }
 
   void realtimeHub.emitToProject(projectId, "submission:created", {
     projectId,
@@ -489,11 +519,14 @@ export async function resubmitTaskSubmissionService(
     );
   }
 
-  const reviewerIds = await getProjectReviewerIds(projectId, task.assignedTo);
+  const reviewerIds = await getProjectReviewerIds(
+    projectId,
+    task.assignedTo ?? submission.submitterId,
+  );
   const now = new Date();
 
   const { updated, createdNotifications } = await db.transaction(async (tx) => {
-    await tx
+    const [updatedRow] = await tx
       .update(taskSubmissionsTable)
       .set({
         description,
@@ -504,7 +537,23 @@ export async function resubmitTaskSubmissionService(
         submittedAt: now,
         updatedAt: now,
       })
-      .where(eq(taskSubmissionsTable.id, submission.id));
+      .where(
+        and(
+          eq(taskSubmissionsTable.id, submission.id),
+          eq(
+            taskSubmissionsTable.reviewStatus,
+            TASK_SUBMISSION_STATUS.CHANGES_REQUESTED,
+          ),
+        ),
+      )
+      .returning({ id: taskSubmissionsTable.id });
+
+    if (!updatedRow) {
+      throw new ApiError(
+        STATUS_CODES.CONFLICT,
+        "Only submissions with requested changes can be resubmitted",
+      );
+    }
 
     const notifs = await createNotifications(
       tx,
@@ -599,7 +648,7 @@ export async function approveTaskSubmissionService(
   const now = new Date();
 
   const { updated, createdNotification } = await db.transaction(async (tx) => {
-    await tx
+    const [updatedRow] = await tx
       .update(taskSubmissionsTable)
       .set({
         reviewStatus: TASK_SUBMISSION_STATUS.APPROVED,
@@ -608,7 +657,23 @@ export async function approveTaskSubmissionService(
         reviewedAt: now,
         updatedAt: now,
       })
-      .where(eq(taskSubmissionsTable.id, submission.id));
+      .where(
+        and(
+          eq(taskSubmissionsTable.id, submission.id),
+          eq(
+            taskSubmissionsTable.reviewStatus,
+            TASK_SUBMISSION_STATUS.PENDING_REVIEW,
+          ),
+        ),
+      )
+      .returning({ id: taskSubmissionsTable.id });
+
+    if (!updatedRow) {
+      throw new ApiError(
+        STATUS_CODES.CONFLICT,
+        "Only pending submissions can be approved",
+      );
+    }
 
     const notif = await createNotification(tx, {
       recipientId: submission.submitterId,
@@ -708,7 +773,7 @@ export async function requestChangesTaskSubmissionService(
   const now = new Date();
 
   const { updated, createdNotification } = await db.transaction(async (tx) => {
-    await tx
+    const [updatedRow] = await tx
       .update(taskSubmissionsTable)
       .set({
         reviewStatus: TASK_SUBMISSION_STATUS.CHANGES_REQUESTED,
@@ -717,7 +782,23 @@ export async function requestChangesTaskSubmissionService(
         reviewedAt: now,
         updatedAt: now,
       })
-      .where(eq(taskSubmissionsTable.id, submission.id));
+      .where(
+        and(
+          eq(taskSubmissionsTable.id, submission.id),
+          eq(
+            taskSubmissionsTable.reviewStatus,
+            TASK_SUBMISSION_STATUS.PENDING_REVIEW,
+          ),
+        ),
+      )
+      .returning({ id: taskSubmissionsTable.id });
+
+    if (!updatedRow) {
+      throw new ApiError(
+        STATUS_CODES.CONFLICT,
+        "Changes can only be requested for pending submissions",
+      );
+    }
 
     const notif = await createNotification(tx, {
       recipientId: submission.submitterId,

@@ -46,6 +46,7 @@ async function createVerifiedUser(label: string): Promise<TestUser> {
     {
       sub: user.id,
       email: user.email,
+      tokenVersion: 0,
       exp: Math.floor(Date.now() / 1000) + 3600,
     },
     JWT_ACCESS_TOKEN_SECRET,
@@ -417,5 +418,46 @@ describe("Task Submissions API", () => {
       },
     );
     expect(ownerApproveRes.status).toBe(200);
+  });
+
+  it("enforces single active submission per task under concurrent requests", async () => {
+    const [concurrentTask] = await db
+      .insert(tasksTable)
+      .values({
+        title: `Concurrent Submission Task ${suffix}`,
+        projectId,
+        assignedTo: assignee.id,
+        createdBy: owner.id,
+        status: "in_progress",
+      })
+      .returning({ id: tasksTable.id });
+
+    const [res1, res2] = await Promise.all([
+      app.request(
+        `/api/v1/projects/${projectId}/tasks/${concurrentTask.id}/submissions`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Cookie: assignee.cookie,
+          },
+          body: JSON.stringify({ description: "Concurrent attempt 1" }),
+        },
+      ),
+      app.request(
+        `/api/v1/projects/${projectId}/tasks/${concurrentTask.id}/submissions`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Cookie: assignee.cookie,
+          },
+          body: JSON.stringify({ description: "Concurrent attempt 2" }),
+        },
+      ),
+    ]);
+
+    const statuses = [res1.status, res2.status].sort((a, b) => a - b);
+    expect(statuses).toEqual([201, 409]);
   });
 });

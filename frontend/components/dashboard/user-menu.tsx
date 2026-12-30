@@ -112,7 +112,7 @@ export function UserProfileMenu({ user }: UserMenuProps) {
 
             <div className="py-1">
               <Link
-                href="/dashboard#profile"
+                href="/settings"
                 role="menuitem"
                 onClick={() => setOpen(false)}
                 className="flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"

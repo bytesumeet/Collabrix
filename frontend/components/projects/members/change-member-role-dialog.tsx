@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { ProjectRoleBadge } from "@/components/projects/members/project-role-badge";
 import { useUpdateProjectMemberRole } from "@/hooks/use-projects";
 import { ApiClientError } from "@/lib/api-client";
 import type {
@@ -95,6 +96,15 @@ export function ChangeMemberRoleDialog({
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+          {member && (
+            <div className="flex items-center justify-between rounded-xl border border-border bg-muted/40 px-3.5 py-2.5 text-xs">
+              <span className="font-mono text-muted-foreground">
+                Current role
+              </span>
+              <ProjectRoleBadge role={member.role} />
+            </div>
+          )}
+
           {serverError && (
             <div
               role="alert"
@@ -166,7 +176,7 @@ export function ChangeMemberRoleDialog({
                 />
               )}
               <span>
-                {updateRoleMutation.isPending ? "Saving..." : "Save Role"}
+                {updateRoleMutation.isPending ? "Saving..." : "Save Changes"}
               </span>
             </Button>
           </DialogFooter>
