@@ -19,7 +19,11 @@ import {
   updateTaskFormSchema,
   type UpdateTaskFormInput,
 } from "@/schemas/task.schema";
-import type { ProjectMemberItem, ProjectTaskItem } from "@/types/dashboard";
+import type {
+  ProjectMemberItem,
+  ProjectTaskItem,
+  TaskSubmissionStatus,
+} from "@/types/dashboard";
 import { cn } from "@/lib/utils";
 
 function toDateInputValue(value: string | null): string {
@@ -33,6 +37,7 @@ interface EditTaskDialogProps {
   projectId: string;
   task: ProjectTaskItem;
   members: ProjectMemberItem[];
+  latestSubmissionStatus?: TaskSubmissionStatus | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onUpdated?: (updatedTask: ProjectTaskItem) => void;
@@ -42,6 +47,7 @@ export function EditTaskDialog({
   projectId,
   task,
   members,
+  latestSubmissionStatus,
   open,
   onOpenChange,
   onUpdated,
@@ -199,8 +205,27 @@ export function EditTaskDialog({
               >
                 <option value="todo">To Do</option>
                 <option value="in_progress">In Progress</option>
-                <option value="completed">Completed</option>
+                <option
+                  value="completed"
+                  disabled={
+                    task.status !== "completed" &&
+                    latestSubmissionStatus !== "approved"
+                  }
+                >
+                  Completed
+                  {task.status !== "completed" &&
+                  latestSubmissionStatus !== "approved"
+                    ? " (Requires approved submission)"
+                    : ""}
+                </option>
               </select>
+              {task.status !== "completed" &&
+                latestSubmissionStatus !== "approved" && (
+                  <p className="text-[11px] text-muted-foreground">
+                    Approve a work submission before marking this task
+                    completed.
+                  </p>
+                )}
             </div>
 
             <div className="space-y-1.5">

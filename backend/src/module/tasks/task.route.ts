@@ -14,7 +14,15 @@ import {
   getTaskActivity,
   getTaskComments,
   updateTaskComment,
-} from "./taskCollaboration.controller";
+} from "../task-collaborations/taskCollaboration.controller";
+import {
+  approveTaskSubmission,
+  createTaskSubmission,
+  getTaskSubmissionById,
+  getTaskSubmissions,
+  requestChangesTaskSubmission,
+  resubmitTaskSubmission,
+} from "../task-submissions/taskSubmission.controller";
 
 export const taskRouter = new Hono();
 export const myTasksRouter = new Hono();
@@ -39,5 +47,24 @@ taskRouter.delete(
   deleteTaskComment,
 );
 taskRouter.get("/:projectId/tasks/:taskId/activity", getTaskActivity);
+
+taskRouter.get("/:projectId/tasks/:taskId/submissions", getTaskSubmissions);
+taskRouter.get(
+  "/:projectId/tasks/:taskId/submissions/:submissionId",
+  getTaskSubmissionById,
+);
+taskRouter.post("/:projectId/tasks/:taskId/submissions", createTaskSubmission);
+taskRouter.patch(
+  "/:projectId/tasks/:taskId/submissions/:submissionId/resubmit",
+  resubmitTaskSubmission,
+);
+taskRouter.patch(
+  "/:projectId/tasks/:taskId/submissions/:submissionId/approve",
+  approveTaskSubmission,
+);
+taskRouter.patch(
+  "/:projectId/tasks/:taskId/submissions/:submissionId/request-changes",
+  requestChangesTaskSubmission,
+);
 
 myTasksRouter.get("/me", getMyAssignedTasks);

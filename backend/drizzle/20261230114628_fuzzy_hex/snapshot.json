@@ -1,0 +1,46 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "9c24bd5c-14a4-4730-8c81-de06a3b19ca5",
+  "prevIds": [
+    "5073c947-32ad-4277-bba3-10fa3c34823b"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "task_activity_event"
+      ],
+      "writes": [
+        "s|enum|public.task_activity_event"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"public\",\"task_activity_event\"]",
+      "set": {
+        "values": [
+          "task_created",
+          "task_updated",
+          "status_changed",
+          "priority_changed",
+          "assignee_changed",
+          "task_completed",
+          "task_reopened",
+          "submission_created",
+          "submission_resubmitted",
+          "submission_approved",
+          "submission_changes_requested"
+        ]
+      }
+    }
+  ]
+}

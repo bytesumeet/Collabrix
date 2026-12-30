@@ -14,7 +14,7 @@ import { EASE_OUT_EXPO } from "@/components/landing/motion-primitives";
 import { TaskStatusBadge } from "@/components/projects/tasks/task-status-badge";
 import { useUpdateTaskStatus } from "@/hooks/use-tasks";
 import { ApiClientError } from "@/lib/api-client";
-import type { TaskStatus } from "@/types/dashboard";
+import type { TaskStatus, TaskSubmissionStatus } from "@/types/dashboard";
 import { cn } from "@/lib/utils";
 
 export const TASK_STATUS_OPTIONS: {
@@ -38,6 +38,7 @@ interface TaskStatusDropdownProps {
   taskId: string;
   status: TaskStatus;
   canEdit: boolean;
+  latestSubmissionStatus?: TaskSubmissionStatus | null;
   onOpenChange?: (open: boolean) => void;
   onStatusUpdated?: (nextStatus: TaskStatus) => void;
   onStatusError?: (message: string) => void;
@@ -48,6 +49,7 @@ export function TaskStatusDropdown({
   taskId,
   status,
   canEdit,
+  latestSubmissionStatus,
   onOpenChange,
   onStatusUpdated,
   onStatusError,
@@ -164,6 +166,10 @@ export function TaskStatusDropdown({
             {TASK_STATUS_OPTIONS.map((option) => {
               const Icon = option.icon;
               const isSelected = option.value === status;
+              const isCompletionBlocked =
+                option.value === "completed" &&
+                status !== "completed" &&
+                latestSubmissionStatus !== "approved";
 
               return (
                 <button
@@ -171,28 +177,41 @@ export function TaskStatusDropdown({
                   type="button"
                   role="menuitemradio"
                   aria-checked={isSelected}
-                  disabled={isPending}
+                  disabled={isPending || isCompletionBlocked}
+                  title={
+                    isCompletionBlocked
+                      ? "Task cannot be completed until its work submission is approved."
+                      : undefined
+                  }
                   onClick={() => void handleSelect(option.value)}
                   className={cn(
                     "flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors",
                     isSelected
                       ? "bg-primary/10 text-primary"
-                      : "text-foreground hover:bg-muted"
+                      : isCompletionBlocked
+                        ? "cursor-not-allowed text-muted-foreground/60"
+                        : "text-foreground hover:bg-muted"
                   )}
                 >
                   <span className="inline-flex items-center gap-2">
                     <Icon
                       className={cn(
                         "size-3.5",
-                        option.value === "completed" && "text-primary"
+                        option.value === "completed" &&
+                          !isCompletionBlocked &&
+                          "text-primary"
                       )}
                       aria-hidden="true"
                     />
                     <span>{option.label}</span>
                   </span>
-                  {isSelected && (
+                  {isSelected ? (
                     <RiCheckLine className="size-3.5" aria-hidden="true" />
-                  )}
+                  ) : isCompletionBlocked ? (
+                    <span className="font-mono text-[9px] text-muted-foreground/80">
+                      Locked
+                    </span>
+                  ) : null}
                 </button>
               );
             })}

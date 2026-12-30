@@ -129,6 +129,7 @@ export function TaskCard({
           taskId={task.id}
           status={task.status}
           canEdit={canEdit}
+          latestSubmissionStatus={task.latestSubmissionStatus}
           onOpenChange={setMenuOpen}
           onStatusUpdated={onStatusUpdated}
           onStatusError={onStatusError}

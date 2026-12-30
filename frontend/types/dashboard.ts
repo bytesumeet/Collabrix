@@ -77,6 +77,47 @@ export interface ProjectTaskItem {
   dueDate: string | null;
   createdAt: string;
   updatedAt: string;
+  latestSubmissionStatus?: TaskSubmissionStatus | null;
+}
+
+export interface TaskCommentItem {
+  id: string;
+  taskId: string;
+  projectId: string;
+  content: string;
+  isEdited: boolean;
+  createdAt: string;
+  updatedAt: string;
+  author: {
+    id: string;
+    username: string;
+  };
+}
+
+export type TaskActivityEventType =
+  | "task_created"
+  | "task_updated"
+  | "status_changed"
+  | "priority_changed"
+  | "assignee_changed"
+  | "task_completed"
+  | "task_reopened"
+  | "submission_created"
+  | "submission_resubmitted"
+  | "submission_approved"
+  | "submission_changes_requested";
+
+export interface TaskActivityItem {
+  id: string;
+  taskId: string;
+  projectId: string;
+  eventType: TaskActivityEventType;
+  metadata: Record<string, unknown> | null;
+  createdAt: string;
+  actor: {
+    id: string;
+    username: string;
+  };
 }
 
 export type InvitationStatus =
@@ -163,8 +204,118 @@ export interface DashboardTaskItem {
   };
 }
 
+export interface ActivityFeedItem {
+  id: string;
+  eventType: TaskActivityEventType;
+  metadata: Record<string, unknown> | null;
+  createdAt: string;
+  actor: {
+    id: string;
+    username: string;
+  } | null;
+  project: {
+    id: string;
+    title: string;
+  };
+  task: {
+    id: string;
+    title: string;
+  } | null;
+}
+
 export interface DashboardOverviewResponse {
   overview: DashboardOverviewStats;
   recentProjects: DashboardProjectItem[];
   recentTasks: DashboardTaskItem[];
+  recentActivity?: ActivityFeedItem[];
+}
+
+export type TaskSubmissionStatus =
+  | "pending_review"
+  | "approved"
+  | "changes_requested";
+
+export interface TaskSubmissionItem {
+  id: string;
+  taskId: string;
+  projectId: string;
+  description: string;
+  reviewStatus: TaskSubmissionStatus;
+  reviewFeedback: string | null;
+  submittedAt: string;
+  reviewedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  submitter: {
+    id: string;
+    username: string;
+  };
+  reviewer: {
+    id: string;
+    username: string;
+  } | null;
+}
+
+export type NotificationType =
+  | "project_invitation_received"
+  | "project_member_added"
+  | "task_assigned"
+  | "task_assignment_changed"
+  | "task_status_changed"
+  | "task_comment_added"
+  | "task_submission_received"
+  | "task_submission_approved"
+  | "task_submission_changes_requested";
+
+export interface NotificationItem {
+  id: string;
+  recipientId: string;
+  type: NotificationType;
+  title: string;
+  message: string;
+  projectId: string | null;
+  taskId: string | null;
+  invitationId: string | null;
+  submissionId: string | null;
+  isRead: boolean;
+  createdAt: string;
+  actor: {
+    id: string;
+    username: string;
+  } | null;
+}
+
+export interface WorkspaceSearchProjectResult {
+  id: string;
+  title: string;
+  description: string | null;
+  status: ProjectStatus;
+}
+
+export interface WorkspaceSearchTaskResult {
+  id: string;
+  title: string;
+  status: TaskStatus;
+  priority: TaskPriority;
+  project: {
+    id: string;
+    title: string;
+  };
+}
+
+export interface WorkspaceSearchMemberResult {
+  userId: string;
+  username: string;
+  email: string;
+  role: ProjectRole;
+  project: {
+    id: string;
+    title: string;
+  };
+}
+
+export interface WorkspaceSearchResponse {
+  projects: WorkspaceSearchProjectResult[];
+  tasks: WorkspaceSearchTaskResult[];
+  members: WorkspaceSearchMemberResult[];
 }

@@ -128,7 +128,19 @@ export function TaskKanbanCard({
             >
               <option value="todo">To Do</option>
               <option value="in_progress">In Progress</option>
-              <option value="completed">Completed</option>
+              <option
+                value="completed"
+                disabled={
+                  task.status !== "completed" &&
+                  task.latestSubmissionStatus !== "approved"
+                }
+              >
+                Completed
+                {task.status !== "completed" &&
+                task.latestSubmissionStatus !== "approved"
+                  ? " (Needs Approval)"
+                  : ""}
+              </option>
             </motion.select>
           )}
         </div>

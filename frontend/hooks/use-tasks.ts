@@ -10,7 +10,11 @@ import {
   projectTasksQueryKey,
 } from "@/hooks/use-projects";
 import type {
+  ApproveSubmissionFormInput,
   CreateTaskFormInput,
+  RequestChangesSubmissionFormInput,
+  TaskCommentFormInput,
+  TaskSubmissionFormInput,
   UpdateTaskFormInput,
 } from "@/schemas/task.schema";
 import { taskService } from "@/services/task.service";
@@ -18,6 +22,21 @@ import type { ProjectTaskItem, TaskStatus } from "@/types/dashboard";
 
 export const projectTaskDetailQueryKey = (projectId: string, taskId: string) =>
   ["projects", projectId, "tasks", taskId] as const;
+
+export const projectTaskCommentsQueryKey = (
+  projectId: string,
+  taskId: string
+) => ["projects", projectId, "tasks", taskId, "comments"] as const;
+
+export const projectTaskActivityQueryKey = (
+  projectId: string,
+  taskId: string
+) => ["projects", projectId, "tasks", taskId, "activity"] as const;
+
+export const projectTaskSubmissionsQueryKey = (
+  projectId: string,
+  taskId: string
+) => ["projects", projectId, "tasks", taskId, "submissions"] as const;
 
 export const MY_TASKS_QUERY_KEY = ["tasks", "me"] as const;
 
@@ -85,6 +104,9 @@ export function useUpdateTask(projectId: string, taskId: string) {
       await Promise.all([
         queryClient.invalidateQueries({
           queryKey: projectTaskDetailQueryKey(projectId, taskId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: projectTaskActivityQueryKey(projectId, taskId),
         }),
         queryClient.invalidateQueries({
           queryKey: projectTasksQueryKey(projectId),
@@ -190,6 +212,9 @@ export function useUpdateTaskStatus(projectId: string) {
           queryKey: projectTaskDetailQueryKey(projectId, taskId),
         }),
         queryClient.invalidateQueries({
+          queryKey: projectTaskSubmissionsQueryKey(projectId, taskId),
+        }),
+        queryClient.invalidateQueries({
           queryKey: projectDetailsQueryKey(projectId),
         }),
         queryClient.invalidateQueries({
@@ -230,6 +255,284 @@ export function useDeleteTask(projectId: string) {
         }),
         queryClient.invalidateQueries({
           queryKey: DASHBOARD_OVERVIEW_QUERY_KEY,
+        }),
+      ]);
+    },
+  });
+}
+
+export function useTaskComments(
+  projectId: string | null,
+  taskId: string | null,
+  enabled = true
+) {
+  return useQuery({
+    queryKey: projectTaskCommentsQueryKey(projectId ?? "", taskId ?? ""),
+    queryFn: async () => {
+      const response = await taskService.getTaskComments(projectId!, taskId!);
+      return response.data;
+    },
+    enabled: Boolean(projectId) && Boolean(taskId) && enabled,
+  });
+}
+
+export function useCreateTaskComment(projectId: string, taskId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (payload: TaskCommentFormInput) =>
+      taskService.createTaskComment(projectId, taskId, payload),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: projectTaskCommentsQueryKey(projectId, taskId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: projectDetailsQueryKey(projectId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: USER_PROJECTS_QUERY_KEY,
+        }),
+      ]);
+    },
+  });
+}
+
+export function useUpdateTaskComment(projectId: string, taskId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      commentId,
+      payload,
+    }: {
+      commentId: string;
+      payload: TaskCommentFormInput;
+    }) => taskService.updateTaskComment(projectId, taskId, commentId, payload),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: projectTaskCommentsQueryKey(projectId, taskId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: projectDetailsQueryKey(projectId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: USER_PROJECTS_QUERY_KEY,
+        }),
+      ]);
+    },
+  });
+}
+
+export function useDeleteTaskComment(projectId: string, taskId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (commentId: string) =>
+      taskService.deleteTaskComment(projectId, taskId, commentId),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: projectTaskCommentsQueryKey(projectId, taskId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: projectDetailsQueryKey(projectId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: USER_PROJECTS_QUERY_KEY,
+        }),
+      ]);
+    },
+  });
+}
+
+export function useTaskActivity(
+  projectId: string | null,
+  taskId: string | null,
+  enabled = true
+) {
+  return useQuery({
+    queryKey: projectTaskActivityQueryKey(projectId ?? "", taskId ?? ""),
+    queryFn: async () => {
+      const response = await taskService.getTaskActivity(projectId!, taskId!);
+      return response.data;
+    },
+    enabled: Boolean(projectId) && Boolean(taskId) && enabled,
+  });
+}
+
+export function useTaskSubmissions(
+  projectId: string | null,
+  taskId: string | null,
+  enabled = true
+) {
+  return useQuery({
+    queryKey: projectTaskSubmissionsQueryKey(projectId ?? "", taskId ?? ""),
+    queryFn: async () => {
+      const response = await taskService.getTaskSubmissions(projectId!, taskId!);
+      return response.data;
+    },
+    enabled: Boolean(projectId) && Boolean(taskId) && enabled,
+  });
+}
+
+export function useCreateTaskSubmission(projectId: string, taskId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (payload: TaskSubmissionFormInput) =>
+      taskService.createTaskSubmission(projectId, taskId, payload),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: projectTaskSubmissionsQueryKey(projectId, taskId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: projectTaskActivityQueryKey(projectId, taskId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: projectTaskDetailQueryKey(projectId, taskId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: projectTasksQueryKey(projectId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: MY_TASKS_QUERY_KEY,
+        }),
+        queryClient.invalidateQueries({
+          queryKey: projectDetailsQueryKey(projectId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: USER_PROJECTS_QUERY_KEY,
+        }),
+      ]);
+    },
+  });
+}
+
+export function useResubmitTaskSubmission(projectId: string, taskId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      submissionId,
+      payload,
+    }: {
+      submissionId: string;
+      payload: TaskSubmissionFormInput;
+    }) =>
+      taskService.resubmitTaskSubmission(projectId, taskId, submissionId, payload),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: projectTaskSubmissionsQueryKey(projectId, taskId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: projectTaskActivityQueryKey(projectId, taskId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: projectTaskDetailQueryKey(projectId, taskId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: projectTasksQueryKey(projectId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: MY_TASKS_QUERY_KEY,
+        }),
+        queryClient.invalidateQueries({
+          queryKey: projectDetailsQueryKey(projectId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: USER_PROJECTS_QUERY_KEY,
+        }),
+      ]);
+    },
+  });
+}
+
+export function useApproveTaskSubmission(projectId: string, taskId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      submissionId,
+      payload,
+    }: {
+      submissionId: string;
+      payload?: ApproveSubmissionFormInput;
+    }) =>
+      taskService.approveTaskSubmission(projectId, taskId, submissionId, payload),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: projectTaskSubmissionsQueryKey(projectId, taskId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: projectTaskActivityQueryKey(projectId, taskId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: projectTaskDetailQueryKey(projectId, taskId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: projectTasksQueryKey(projectId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: MY_TASKS_QUERY_KEY,
+        }),
+        queryClient.invalidateQueries({
+          queryKey: projectDetailsQueryKey(projectId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: USER_PROJECTS_QUERY_KEY,
+        }),
+      ]);
+    },
+  });
+}
+
+export function useRequestChangesTaskSubmission(
+  projectId: string,
+  taskId: string
+) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      submissionId,
+      payload,
+    }: {
+      submissionId: string;
+      payload: RequestChangesSubmissionFormInput;
+    }) =>
+      taskService.requestChangesTaskSubmission(
+        projectId,
+        taskId,
+        submissionId,
+        payload
+      ),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: projectTaskSubmissionsQueryKey(projectId, taskId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: projectTaskActivityQueryKey(projectId, taskId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: projectTaskDetailQueryKey(projectId, taskId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: projectTasksQueryKey(projectId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: MY_TASKS_QUERY_KEY,
+        }),
+        queryClient.invalidateQueries({
+          queryKey: projectDetailsQueryKey(projectId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: USER_PROJECTS_QUERY_KEY,
         }),
       ]);
     },

@@ -1,20 +1,25 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { db } from "../../db";
 import { projectsTable } from "../../db/schema/project.schema";
 import { projectMembersTable } from "../../db/schema/projectMember.schema";
 import { tasksTable } from "../../db/schema/task.schema";
 import { taskActivitiesTable } from "../../db/schema/taskActivity.schema";
+import { taskSubmissionsTable } from "../../db/schema/taskSubmission.schema";
 import {
+  NOTIFICATION_TYPE,
   PROJECT_ROLE,
   STATUS_CODES,
   TASK_ACTIVITY_EVENT,
   TASK_PRIORITY,
   TASK_STATUS,
+  TASK_SUBMISSION_STATUS,
   type TaskActivityEventType,
   type TaskPriority,
   type TaskStatus,
+  type TaskSubmissionStatus,
 } from "../../constants";
 import { ApiError } from "../../utils/apiError.util";
+import { createNotification, createNotifications } from "../notifications/notification.service";
 import { touchProjectActivity } from "../projects/project.service";
 
 export interface CreateTaskServiceInput {
@@ -123,9 +128,56 @@ export async function createTaskService({
       metadata: { title: task.title },
     });
 
+    if (task.assignedTo) {
+      await createNotification(tx, {
+        recipientId: task.assignedTo,
+        actorId: requesterId,
+        type: NOTIFICATION_TYPE.TASK_ASSIGNED,
+        title: "New Task Assigned",
+        message: `You were assigned to "${task.title}".`,
+        projectId,
+        taskId: task.id,
+      });
+    }
+
     await touchProjectActivity(tx, projectId);
     return task;
   });
+}
+
+async function attachLatestSubmissionStatus<T extends { id: string }>(
+  tasks: T[],
+): Promise<(T & { latestSubmissionStatus: TaskSubmissionStatus | null })[]> {
+  if (tasks.length === 0) return [];
+
+  const rows = await db
+    .select({
+      taskId: taskSubmissionsTable.taskId,
+      reviewStatus: taskSubmissionsTable.reviewStatus,
+    })
+    .from(taskSubmissionsTable)
+    .where(
+      inArray(
+        taskSubmissionsTable.taskId,
+        tasks.map((t) => t.id),
+      ),
+    )
+    .orderBy(
+      desc(taskSubmissionsTable.submittedAt),
+      desc(taskSubmissionsTable.createdAt),
+    );
+
+  const latestMap = new Map<string, TaskSubmissionStatus>();
+  for (const row of rows) {
+    if (!latestMap.has(row.taskId)) {
+      latestMap.set(row.taskId, row.reviewStatus);
+    }
+  }
+
+  return tasks.map((task) => ({
+    ...task,
+    latestSubmissionStatus: latestMap.get(task.id) ?? null,
+  }));
 }
 
 export async function getProjectTasksService(projectId: string, requesterId: string) {
@@ -154,7 +206,7 @@ export async function getProjectTasksService(projectId: string, requesterId: str
     throw new ApiError(STATUS_CODES.FORBIDDEN, "You are not a member of this project");
   }
 
-  return db
+  const tasks = await db
     .select({
       id: tasksTable.id,
       projectId: tasksTable.projectId,
@@ -171,6 +223,8 @@ export async function getProjectTasksService(projectId: string, requesterId: str
     .from(tasksTable)
     .where(eq(tasksTable.projectId, projectId))
     .orderBy(desc(tasksTable.createdAt));
+
+  return attachLatestSubmissionStatus(tasks);
 }
 
 export async function getTaskByIdService(taskId: string, requesterId: string, projectId?: string) {
@@ -215,7 +269,8 @@ export async function getTaskByIdService(taskId: string, requesterId: string, pr
     throw new ApiError(STATUS_CODES.FORBIDDEN, "You are not a member of this project");
   }
 
-  return task;
+  const [hydrated] = await attachLatestSubmissionStatus([task]);
+  return hydrated;
 }
 
 export interface UpdateTaskServiceInput {
@@ -303,7 +358,27 @@ export async function updateTaskService({
     requesterMembership.role !== PROJECT_ROLE.OWNER &&
     requesterMembership.role !== PROJECT_ROLE.ADMIN
   ) {
-    throw new ApiError(STATUS_CODES.FORBIDDEN, "Only project owners and admins can update tasks");
+    const isStatusOnlyUpdate =
+      status !== undefined &&
+      title === undefined &&
+      description === undefined &&
+      priority === undefined &&
+      assignedTo === undefined &&
+      dueDate === undefined;
+
+    if (!isStatusOnlyUpdate) {
+      throw new ApiError(
+        STATUS_CODES.FORBIDDEN,
+        "Only project owners and admins can update task details",
+      );
+    }
+
+    if (task.assignedTo !== requesterId) {
+      throw new ApiError(
+        STATUS_CODES.FORBIDDEN,
+        "You can only update the status of tasks assigned to you",
+      );
+    }
   }
 
   if (assignedTo !== undefined && assignedTo !== null) {
@@ -327,6 +402,40 @@ export async function updateTaskService({
   }
 
   return db.transaction(async (tx) => {
+    let latestSubmissionStatus: TaskSubmissionStatus | null = null;
+
+    if (status === TASK_STATUS.COMPLETED) {
+      const [latestSubmission] = await tx
+        .select({
+          id: taskSubmissionsTable.id,
+          reviewStatus: taskSubmissionsTable.reviewStatus,
+        })
+        .from(taskSubmissionsTable)
+        .where(
+          and(
+            eq(taskSubmissionsTable.taskId, task.id),
+            eq(taskSubmissionsTable.projectId, task.projectId),
+          ),
+        )
+        .orderBy(
+          desc(taskSubmissionsTable.submittedAt),
+          desc(taskSubmissionsTable.createdAt),
+        )
+        .limit(1);
+
+      if (
+        !latestSubmission ||
+        latestSubmission.reviewStatus !== TASK_SUBMISSION_STATUS.APPROVED
+      ) {
+        throw new ApiError(
+          STATUS_CODES.BAD_REQUEST,
+          "Task cannot be completed until its work submission has been approved.",
+        );
+      }
+
+      latestSubmissionStatus = latestSubmission.reviewStatus;
+    }
+
     const [updatedTask] = await tx
       .update(tasksTable)
       .set({
@@ -420,8 +529,42 @@ export async function updateTaskService({
       await tx.insert(taskActivitiesTable).values(activityRows);
     }
 
+    if (assignedTo !== undefined && assignedTo !== task.assignedTo && assignedTo !== null) {
+      await createNotification(tx, {
+        recipientId: assignedTo,
+        actorId: requesterId,
+        type: NOTIFICATION_TYPE.TASK_ASSIGNMENT_CHANGED,
+        title: "Task Assignment Updated",
+        message: `You were assigned to "${updatedTask.title}".`,
+        projectId: task.projectId,
+        taskId: task.id,
+      });
+    }
+
+    if (status !== undefined && status !== task.status) {
+      const statusRecipients = new Set<string>();
+      if (updatedTask.assignedTo) statusRecipients.add(updatedTask.assignedTo);
+      if (updatedTask.createdBy) statusRecipients.add(updatedTask.createdBy);
+
+      await createNotifications(
+        tx,
+        Array.from(statusRecipients).map((recipientId) => ({
+          recipientId,
+          actorId: requesterId,
+          type: NOTIFICATION_TYPE.TASK_STATUS_CHANGED,
+          title: "Task Status Updated",
+          message: `Task "${updatedTask.title}" moved to ${status.replace("_", " ")}.`,
+          projectId: task.projectId,
+          taskId: task.id,
+        })),
+      );
+    }
+
     await touchProjectActivity(tx, task.projectId);
-    return updatedTask;
+    return {
+      ...updatedTask,
+      latestSubmissionStatus,
+    };
   });
 }
 
@@ -502,7 +645,7 @@ export async function deleteTaskService(
 }
 
 export async function getMyAssignedTasksService(requesterId: string) {
-  return db
+  const tasks = await db
     .select({
       id: tasksTable.id,
       projectId: tasksTable.projectId,
@@ -526,4 +669,6 @@ export async function getMyAssignedTasksService(requesterId: string) {
     )
     .where(eq(tasksTable.assignedTo, requesterId))
     .orderBy(desc(tasksTable.createdAt));
+
+  return attachLatestSubmissionStatus(tasks);
 }

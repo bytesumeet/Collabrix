@@ -1,0 +1,621 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "a65ad52c-654c-42cc-9c71-b75d5e791eaf",
+  "prevIds": [
+    "01a81990-3ff4-41bb-8762-b5c6e27c6852"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "task_submission_status"
+      ],
+      "writes": [
+        "s|enum|public.task_submission_status",
+        "n|enum|public.task_submission_status",
+        "e|enum|public.task_submission_status",
+        "n|type|public.task_submission_status"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "task_submissions"
+      ],
+      "writes": [
+        "s|tbl|public.task_submissions",
+        "n|tbl|public.task_submissions",
+        "e|tbl|public.task_submissions",
+        "n|rel|public.task_submissions",
+        "n|type|public.task_submissions",
+        "n|rel|public.task_submissions_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.task_submission_status"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "task_submissions",
+        "task_submissions_task_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.task_submissions_task_id_idx",
+        "n|idx|public.task_submissions_task_id_idx",
+        "e|idx|public.task_submissions_task_id_idx",
+        "n|rel|public.task_submissions_task_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.task_submissions",
+        "n|sch|public",
+        "n|col|public.task_submissions.taskId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "task_submissions",
+        "task_submissions_project_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.task_submissions_project_id_idx",
+        "n|idx|public.task_submissions_project_id_idx",
+        "e|idx|public.task_submissions_project_id_idx",
+        "n|rel|public.task_submissions_project_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.task_submissions",
+        "n|sch|public",
+        "n|col|public.task_submissions.projectId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "task_submissions",
+        "task_submissions_submitter_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.task_submissions_submitter_id_idx",
+        "n|idx|public.task_submissions_submitter_id_idx",
+        "e|idx|public.task_submissions_submitter_id_idx",
+        "n|rel|public.task_submissions_submitter_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.task_submissions",
+        "n|sch|public",
+        "n|col|public.task_submissions.submitterId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "task_submissions",
+        "task_submissions_status_idx"
+      ],
+      "writes": [
+        "s|idx|public.task_submissions_status_idx",
+        "n|idx|public.task_submissions_status_idx",
+        "e|idx|public.task_submissions_status_idx",
+        "n|rel|public.task_submissions_status_idx"
+      ],
+      "reads": [
+        "n|tbl|public.task_submissions",
+        "n|sch|public",
+        "n|col|public.task_submissions.reviewStatus"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "task_submissions"
+      ],
+      "writes": [
+        "s|fk|public.task_submissions.task_submissions_taskId_tasks_id_fkey",
+        "n|fk|public.task_submissions.task_submissions_taskId_tasks_id_fkey",
+        "e|fk|public.task_submissions.task_submissions_taskId_tasks_id_fkey",
+        "n|con|public.task_submissions.task_submissions_taskId_tasks_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.task_submissions",
+        "n|sch|public",
+        "n|tbl|public.tasks",
+        "n|sch|public",
+        "n|col|public.task_submissions.taskId",
+        "n|col|public.tasks.id",
+        "e|uniqueness|public.tasks.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "task_submissions"
+      ],
+      "writes": [
+        "s|fk|public.task_submissions.task_submissions_projectId_projects_id_fkey",
+        "n|fk|public.task_submissions.task_submissions_projectId_projects_id_fkey",
+        "e|fk|public.task_submissions.task_submissions_projectId_projects_id_fkey",
+        "n|con|public.task_submissions.task_submissions_projectId_projects_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.task_submissions",
+        "n|sch|public",
+        "n|tbl|public.projects",
+        "n|sch|public",
+        "n|col|public.task_submissions.projectId",
+        "n|col|public.projects.id",
+        "e|uniqueness|public.projects.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "task_submissions"
+      ],
+      "writes": [
+        "s|fk|public.task_submissions.task_submissions_submitterId_users_id_fkey",
+        "n|fk|public.task_submissions.task_submissions_submitterId_users_id_fkey",
+        "e|fk|public.task_submissions.task_submissions_submitterId_users_id_fkey",
+        "n|con|public.task_submissions.task_submissions_submitterId_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.task_submissions",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.task_submissions.submitterId",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "task_submissions"
+      ],
+      "writes": [
+        "s|fk|public.task_submissions.task_submissions_reviewerId_users_id_fkey",
+        "n|fk|public.task_submissions.task_submissions_reviewerId_users_id_fkey",
+        "e|fk|public.task_submissions.task_submissions_reviewerId_users_id_fkey",
+        "n|con|public.task_submissions.task_submissions_reviewerId_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.task_submissions",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.task_submissions.reviewerId",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "task_submissions",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "task_submission_status",
+        "values": [
+          "pending_review",
+          "approved",
+          "changes_requested"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "task_submissions",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "task_submissions",
+        "name": "taskId",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "task_submissions",
+        "name": "projectId",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "task_submissions",
+        "name": "submitterId",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "task_submissions",
+        "name": "description",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "task_submissions",
+        "name": "reviewStatus",
+        "type": "task_submission_status",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'pending_review'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "task_submissions",
+        "name": "reviewerId",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "task_submissions",
+        "name": "reviewFeedback",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "task_submissions",
+        "name": "submittedAt",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "task_submissions",
+        "name": "reviewedAt",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "task_submissions",
+        "name": "createdAt",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "task_submissions",
+        "name": "updatedAt",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "task_submissions",
+        "name": "task_submissions_task_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "taskId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "task_submissions",
+        "name": "task_submissions_project_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "projectId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "task_submissions",
+        "name": "task_submissions_submitter_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "submitterId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "task_submissions",
+        "name": "task_submissions_status_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "reviewStatus",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "task_submissions",
+        "name": "task_submissions_taskId_tasks_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "taskId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "tasks",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "task_submissions",
+        "name": "task_submissions_projectId_projects_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "projectId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "projects",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "task_submissions",
+        "name": "task_submissions_submitterId_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "submitterId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "task_submissions",
+        "name": "task_submissions_reviewerId_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "reviewerId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "task_submissions",
+        "name": "task_submissions_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

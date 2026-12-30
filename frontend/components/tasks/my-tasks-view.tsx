@@ -600,6 +600,7 @@ export function MyTasksView() {
                     taskId={task.id}
                     status={task.status}
                     canEdit={canEdit}
+                    latestSubmissionStatus={task.latestSubmissionStatus}
                     onOpenChange={(open) =>
                       setOpenMenuTaskId(open ? task.id : null)
                     }

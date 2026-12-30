@@ -27,6 +27,7 @@ import { DeleteTaskDialog } from "@/components/projects/tasks/delete-task-dialog
 import { EditTaskDialog } from "@/components/projects/tasks/edit-task-dialog";
 import { TaskActivitySection } from "@/components/projects/tasks/task-activity-section";
 import { TaskCommentsSection } from "@/components/projects/tasks/task-comments-section";
+import { TaskSubmissionsSection } from "@/components/projects/tasks/task-submissions-section";
 import { TaskPriorityBadge } from "@/components/projects/tasks/task-priority-badge";
 import {
   TASK_STATUS_LABEL_MAP,
@@ -35,7 +36,10 @@ import {
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useCurrentUser } from "@/hooks/use-auth";
 import { useProjectDetails } from "@/hooks/use-projects";
-import { useProjectTaskDetail } from "@/hooks/use-tasks";
+import {
+  useProjectTaskDetail,
+  useTaskSubmissions,
+} from "@/hooks/use-tasks";
 import { ApiClientError } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 
@@ -60,6 +64,11 @@ export function TaskDetailsView() {
   const { data: currentUser } = useCurrentUser();
   const projectQuery = useProjectDetails(projectId);
   const taskQuery = useProjectTaskDetail(
+    projectId,
+    taskId,
+    projectQuery.isSuccess
+  );
+  const submissionsQuery = useTaskSubmissions(
     projectId,
     taskId,
     projectQuery.isSuccess
@@ -205,6 +214,14 @@ export function TaskDetailsView() {
   )?.role;
   const canManageTask =
     currentUserRole === "project_owner" || currentUserRole === "project_admin";
+  const canUpdateStatus =
+    canManageTask ||
+    (Boolean(currentUser?.id) && task.assignedTo === currentUser?.id);
+  const latestSubmission = submissionsQuery.data?.[0] ?? null;
+  const latestSubmissionStatus =
+    latestSubmission?.reviewStatus ?? task.latestSubmissionStatus ?? null;
+  const isCompletionBlocked =
+    task.status !== "completed" && latestSubmissionStatus !== "approved";
 
   const memberMap = new Map(
     project.members.map((member) => [member.userId, member.username])
@@ -213,6 +230,9 @@ export function TaskDetailsView() {
     ? memberMap.get(task.assignedTo)
     : undefined;
   const creatorUsername = memberMap.get(task.createdBy);
+  const assigneeRole = task.assignedTo
+    ? project.members.find((member) => member.userId === task.assignedTo)?.role
+    : undefined;
   const isCompleted = task.status === "completed";
 
   return (
@@ -340,7 +360,8 @@ export function TaskDetailsView() {
               projectId={project.id}
               taskId={task.id}
               status={task.status}
-              canEdit={canManageTask}
+              canEdit={canUpdateStatus}
+              latestSubmissionStatus={latestSubmissionStatus}
               onStatusUpdated={(nextStatus) =>
                 setStatusNotice({
                   tone: "success",
@@ -356,6 +377,24 @@ export function TaskDetailsView() {
             />
           </div>
         </div>
+
+        {isCompletionBlocked && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/25 bg-amber-500/8 px-4 py-2.5 text-xs text-foreground">
+            <span>
+              {latestSubmissionStatus === "pending_review"
+                ? "Work submission is pending review. Completion unlocks once a reviewer approves it."
+                : latestSubmissionStatus === "changes_requested"
+                  ? "Changes were requested on the submission. Resubmit and get approval before completing."
+                  : "This task requires an approved work submission before it can be marked Completed."}
+            </span>
+            <a
+              href="#work-submissions"
+              className="font-medium text-primary underline-offset-4 hover:underline"
+            >
+              Go to Work Submissions
+            </a>
+          </div>
+        )}
 
         {/* Description */}
         <div className="mt-6 space-y-2">
@@ -422,13 +461,34 @@ export function TaskDetailsView() {
         </dl>
       </motion.article>
 
+      {/* Work Submissions */}
+      <TaskSubmissionsSection
+        projectId={project.id}
+        taskId={task.id}
+        assignedTo={task.assignedTo}
+        assigneeRole={assigneeRole}
+        currentUserId={currentUser?.id}
+        currentUserRole={currentUserRole}
+        onNotify={(tone, text) => setStatusNotice({ tone, text })}
+      />
+
       {/* Discussion & Activity History */}
       <div className="grid gap-6 lg:grid-cols-12">
         <div className="lg:col-span-7">
-          <TaskCommentsSection />
+          <TaskCommentsSection
+            projectId={project.id}
+            taskId={task.id}
+            currentUserId={currentUser?.id}
+            currentUserRole={currentUserRole}
+            onNotify={(tone, text) => setStatusNotice({ tone, text })}
+          />
         </div>
         <div className="lg:col-span-5">
-          <TaskActivitySection />
+          <TaskActivitySection
+            projectId={project.id}
+            taskId={task.id}
+            members={project.members}
+          />
         </div>
       </div>
 
@@ -439,6 +499,7 @@ export function TaskDetailsView() {
             projectId={project.id}
             task={task}
             members={project.members}
+            latestSubmissionStatus={latestSubmissionStatus}
             open={editOpen}
             onOpenChange={setEditOpen}
             onUpdated={(updated) =>
