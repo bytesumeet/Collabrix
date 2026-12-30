@@ -30,6 +30,52 @@ export interface UserProjectItem extends DashboardProjectItem {
   updatedAt: string;
 }
 
+export interface ProjectMemberItem {
+  userId: string;
+  username: string;
+  role: ProjectRole;
+}
+
+export type UpdatableProjectRole = "project_admin" | "member";
+
+export interface ProjectMemberDetail {
+  id: string;
+  projectId: string;
+  role: ProjectRole;
+  createdAt: string;
+  user: {
+    id: string;
+    username: string;
+    email: string;
+  };
+}
+
+export interface ProjectDetails {
+  id: string;
+  title: string;
+  description: string | null;
+  ownedBy: string;
+  status: ProjectStatus;
+  dueDate: string | null;
+  createdAt: string;
+  updatedAt: string;
+  members: ProjectMemberItem[];
+}
+
+export interface ProjectTaskItem {
+  id: string;
+  projectId: string;
+  title: string;
+  description: string | null;
+  status: TaskStatus;
+  priority: TaskPriority;
+  assignedTo: string | null;
+  createdBy: string;
+  dueDate: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface DashboardTaskItem {
   id: string;
   title: string;

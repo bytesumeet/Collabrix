@@ -118,7 +118,7 @@ export function ProjectCard({
         </span>
 
         <Link
-          href={`/dashboard?project=${project.id}#projects`}
+          href={`/projects/${project.id}`}
           className={cn(
             buttonVariants({ variant: "ghost", size: "sm" }),
             "gap-1.5 text-xs font-medium text-primary hover:text-primary"

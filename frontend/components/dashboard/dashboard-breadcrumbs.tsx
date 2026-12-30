@@ -15,10 +15,20 @@ const SEGMENT_LABELS: Record<string, string> = {
 export function DashboardBreadcrumbs() {
   const pathname = usePathname();
   const segments = pathname.split("/").filter(Boolean);
+  const isProjectDetail =
+    segments.length >= 2 && segments[0] === "projects";
+  const projectIdSegment = isProjectDetail ? segments[1] : null;
+  const isProjectMembers =
+    segments.length === 3 &&
+    segments[0] === "projects" &&
+    segments[2] === "members";
   const currentSegment = segments[segments.length - 1] ?? "dashboard";
-  const currentLabel =
-    SEGMENT_LABELS[currentSegment] ??
-    currentSegment.charAt(0).toUpperCase() + currentSegment.slice(1);
+  const currentLabel = isProjectMembers
+    ? "Members"
+    : isProjectDetail
+      ? "Project Details"
+      : (SEGMENT_LABELS[currentSegment] ??
+        currentSegment.charAt(0).toUpperCase() + currentSegment.slice(1));
 
   return (
     <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-sm">
@@ -28,6 +38,34 @@ export function DashboardBreadcrumbs() {
       >
         Collabrix
       </Link>
+      {isProjectDetail && (
+        <>
+          <RiArrowRightSLine
+            className="size-4 text-muted-foreground/70"
+            aria-hidden="true"
+          />
+          <Link
+            href="/projects"
+            className="text-muted-foreground transition-colors hover:text-foreground"
+          >
+            My Projects
+          </Link>
+        </>
+      )}
+      {isProjectMembers && projectIdSegment && (
+        <>
+          <RiArrowRightSLine
+            className="size-4 text-muted-foreground/70"
+            aria-hidden="true"
+          />
+          <Link
+            href={`/projects/${projectIdSegment}`}
+            className="text-muted-foreground transition-colors hover:text-foreground"
+          >
+            Project Details
+          </Link>
+        </>
+      )}
       <RiArrowRightSLine
         className="size-4 text-muted-foreground/70"
         aria-hidden="true"

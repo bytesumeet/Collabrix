@@ -1,11 +1,61 @@
 import { apiRequest } from "@/lib/api-client";
 import type { CreateProjectFormInput } from "@/schemas/project.schema";
-import type { UserProjectItem } from "@/types/dashboard";
+import type {
+  ProjectDetails,
+  ProjectMemberDetail,
+  ProjectTaskItem,
+  UpdatableProjectRole,
+  UserProjectItem,
+} from "@/types/dashboard";
 
 export const projectService = {
   getUserProjects: () =>
     apiRequest<UserProjectItem[]>("/api/v1/projects", {
       method: "GET",
+    }),
+
+  getProjectById: (projectId: string) =>
+    apiRequest<ProjectDetails>(`/api/v1/projects/${projectId}`, {
+      method: "GET",
+    }),
+
+  getProjectTasks: (projectId: string) =>
+    apiRequest<ProjectTaskItem[]>(`/api/v1/projects/${projectId}/tasks`, {
+      method: "GET",
+    }),
+
+  getProjectMembers: (projectId: string) =>
+    apiRequest<ProjectMemberDetail[]>(`/api/v1/projects/${projectId}/members`, {
+      method: "GET",
+    }),
+
+  updateProjectMemberRole: (
+    projectId: string,
+    targetUserId: string,
+    role: UpdatableProjectRole
+  ) =>
+    apiRequest<{
+      id: string;
+      projectId: string;
+      userId: string;
+      role: UpdatableProjectRole;
+      createdAt: string;
+      updatedAt: string;
+    }>(`/api/v1/projects/${projectId}/members/${targetUserId}/role`, {
+      method: "PATCH",
+      body: { role },
+    }),
+
+  removeProjectMember: (projectId: string, targetUserId: string) =>
+    apiRequest<{
+      id: string;
+      projectId: string;
+      userId: string;
+      role: string;
+      createdAt: string;
+      updatedAt: string;
+    }>(`/api/v1/projects/${projectId}/members/${targetUserId}`, {
+      method: "DELETE",
     }),
 
   createProject: (payload: CreateProjectFormInput) =>
@@ -15,5 +65,10 @@ export const projectService = {
         title: payload.title,
         ...(payload.description ? { description: payload.description } : {}),
       },
+    }),
+
+  deleteProject: (projectId: string) =>
+    apiRequest<{ id: string; title: string }>(`/api/v1/projects/${projectId}`, {
+      method: "DELETE",
     }),
 };

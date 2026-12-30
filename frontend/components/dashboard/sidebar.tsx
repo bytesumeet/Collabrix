@@ -131,7 +131,7 @@ export function DashboardSidebar({ collapsed }: DashboardSidebarProps) {
                   {projects.slice(0, 6).map((project) => (
                     <li key={project.id}>
                       <Link
-                        href={`/dashboard?project=${project.id}#projects`}
+                        href={`/projects/${project.id}`}
                         className="flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground"
                       >
                         <span

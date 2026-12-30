@@ -70,7 +70,7 @@ export function ProjectOverviewCard({ project }: ProjectOverviewCardProps) {
         </span>
 
         <Link
-          href={`/dashboard?project=${project.id}#projects`}
+          href={`/projects/${project.id}`}
           className={cn(
             buttonVariants({ variant: "ghost", size: "xs" }),
             "gap-1 text-xs text-primary hover:text-primary"

@@ -1,0 +1,206 @@
+"use client";
+
+import Link from "next/link";
+import { motion } from "motion/react";
+import {
+  RiAlertLine,
+  RiArrowRightLine,
+  RiCalendarLine,
+  RiCheckboxBlankCircleLine,
+  RiCheckboxCircleFill,
+  RiTaskLine,
+} from "@remixicon/react";
+import { fadeUpVariants } from "@/components/landing/motion-primitives";
+import { buttonVariants } from "@/components/ui/button";
+import type {
+  ProjectMemberItem,
+  ProjectTaskItem,
+  TaskPriority,
+  TaskStatus,
+} from "@/types/dashboard";
+import { cn } from "@/lib/utils";
+
+const STATUS_LABELS: Record<TaskStatus, string> = {
+  todo: "To Do",
+  in_progress: "In Progress",
+  completed: "Completed",
+};
+
+const PRIORITY_LABELS: Record<TaskPriority, string> = {
+  low: "Low",
+  medium: "Medium",
+  high: "High",
+};
+
+function formatDueDate(value: string | null): string | null {
+  if (!value) return null;
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+  }).format(parsed);
+}
+
+interface ProjectTasksPreviewProps {
+  projectId: string;
+  members: ProjectMemberItem[];
+  tasks?: ProjectTaskItem[];
+  isPending: boolean;
+  isError: boolean;
+}
+
+export function ProjectTasksPreview({
+  projectId,
+  members,
+  tasks,
+  isPending,
+  isError,
+}: ProjectTasksPreviewProps) {
+  const memberMap = new Map(members.map((m) => [m.userId, m.username]));
+  const previewTasks = (tasks ?? []).slice(0, 5);
+
+  return (
+    <motion.section
+      variants={fadeUpVariants}
+      className="rounded-2xl border border-border bg-card p-6 shadow-2xs"
+    >
+      <div className="flex items-center justify-between gap-3 border-b border-border/70 pb-4">
+        <div className="flex items-center gap-2.5">
+          <div className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <RiTaskLine className="size-4" aria-hidden="true" />
+          </div>
+          <h2 className="font-heading text-base font-semibold text-card-foreground">
+            Recent Tasks
+          </h2>
+        </div>
+
+        <Link
+          href={`/projects/${projectId}?tab=tasks`}
+          className={cn(
+            buttonVariants({ variant: "ghost", size: "xs" }),
+            "gap-1 text-xs text-primary hover:text-primary"
+          )}
+        >
+          <span>View all ({tasks?.length ?? 0})</span>
+          <RiArrowRightLine className="size-3.5" aria-hidden="true" />
+        </Link>
+      </div>
+
+      <div className="mt-4">
+        {isPending ? (
+          <div className="space-y-2.5">
+            <div className="h-14 animate-pulse rounded-xl bg-muted/60" />
+            <div className="h-14 animate-pulse rounded-xl bg-muted/60" />
+            <div className="h-14 animate-pulse rounded-xl bg-muted/60" />
+          </div>
+        ) : isError ? (
+          <div
+            role="alert"
+            className="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-xs text-destructive"
+          >
+            <RiAlertLine className="size-4 shrink-0" aria-hidden="true" />
+            <span>Unable to load project tasks right now.</span>
+          </div>
+        ) : previewTasks.length === 0 ? (
+          <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-background/60 px-6 py-10 text-center">
+            <div className="flex size-10 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+              <RiTaskLine className="size-5" aria-hidden="true" />
+            </div>
+            <h3 className="mt-3 font-heading text-sm font-semibold text-foreground">
+              No tasks yet
+            </h3>
+            <p className="mt-1 max-w-sm text-xs leading-relaxed text-muted-foreground">
+              This project does not have any tasks yet.
+            </p>
+          </div>
+        ) : (
+          <ul className="space-y-2.5">
+            {previewTasks.map((task) => {
+              const due = formatDueDate(task.dueDate);
+              const assigneeUsername = task.assignedTo
+                ? memberMap.get(task.assignedTo)
+                : undefined;
+
+              return (
+                <li
+                  key={task.id}
+                  className="flex flex-col justify-between gap-2.5 rounded-xl border border-border/80 bg-background/60 p-3.5 transition-colors hover:border-primary/35 sm:flex-row sm:items-center"
+                >
+                  <div className="flex min-w-0 items-start gap-2.5 sm:items-center">
+                    {task.status === "completed" ? (
+                      <RiCheckboxCircleFill
+                        className="mt-0.5 size-4 shrink-0 text-primary sm:mt-0"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <RiCheckboxBlankCircleLine
+                        className="mt-0.5 size-4 shrink-0 text-muted-foreground sm:mt-0"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <div className="min-w-0">
+                      <p
+                        className={cn(
+                          "truncate text-sm font-medium",
+                          task.status === "completed"
+                            ? "text-muted-foreground line-through"
+                            : "text-foreground"
+                        )}
+                      >
+                        {task.title}
+                      </p>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+                        {assigneeUsername && (
+                          <span className="font-mono">@{assigneeUsername}</span>
+                        )}
+                        {due && (
+                          <span className="inline-flex items-center gap-1 font-mono">
+                            <RiCalendarLine
+                              className="size-3"
+                              aria-hidden="true"
+                            />
+                            <span>Due {due}</span>
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-2 self-end sm:self-center">
+                    <span
+                      className={cn(
+                        "rounded-md px-2 py-0.5 text-[11px] font-medium",
+                        task.priority === "high" &&
+                          "border border-primary/25 bg-primary/10 text-primary",
+                        task.priority === "medium" &&
+                          "bg-secondary text-secondary-foreground",
+                        task.priority === "low" &&
+                          "bg-muted text-muted-foreground"
+                      )}
+                    >
+                      {PRIORITY_LABELS[task.priority]}
+                    </span>
+                    <span
+                      className={cn(
+                        "rounded-md px-2 py-0.5 text-[11px] font-medium",
+                        task.status === "completed" &&
+                          "bg-primary/12 text-primary",
+                        task.status === "in_progress" &&
+                          "bg-secondary text-secondary-foreground",
+                        task.status === "todo" &&
+                          "bg-muted text-muted-foreground"
+                      )}
+                    >
+                      {STATUS_LABELS[task.status]}
+                    </span>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </motion.section>
+  );
+}
