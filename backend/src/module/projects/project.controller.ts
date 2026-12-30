@@ -12,6 +12,7 @@ import {
 import {
   createProjectService,
   deleteProjectService,
+  getProjectActivityService,
   getProjectByIdService,
   getUserProjectsService,
   updateProjectService,
@@ -68,6 +69,21 @@ export const deleteProject = async (c: Context<AppEnv>) => {
 
   return c.json(
     new ApiResponse(STATUS_CODES.OK, "Project deleted successfully", deletedProject),
+    STATUS_CODES.OK,
+  );
+};
+
+export const getProjectActivity = async (c: Context<AppEnv>) => {
+  const user = c.get("user");
+  const { projectId } = parseValidatedParams(c, projectIdParamSchema);
+  const activity = await getProjectActivityService(projectId, user.id);
+
+  return c.json(
+    new ApiResponse(
+      STATUS_CODES.OK,
+      "Project activity fetched successfully",
+      activity,
+    ),
     STATUS_CODES.OK,
   );
 };

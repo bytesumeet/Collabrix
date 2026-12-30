@@ -4,6 +4,7 @@ import { projectsTable } from "../../db/schema/project.schema";
 import { projectMembersTable } from "../../db/schema/projectMember.schema";
 import { tasksTable } from "../../db/schema/task.schema";
 import { TASK_STATUS } from "../../constants";
+import { queryUserRecentActivityFeed } from "../projects/activityFeed.helper";
 
 const RECENT_ITEMS_LIMIT = 5;
 const DUE_SOON_DAYS = 7;
@@ -99,16 +100,23 @@ export async function getMyRecentTasksService(userId: string) {
     .limit(RECENT_ITEMS_LIMIT);
 }
 
+export async function getRecentActivityService(userId: string) {
+  return queryUserRecentActivityFeed(userId, RECENT_ITEMS_LIMIT);
+}
+
 export async function getDashboardService(userId: string) {
-  const [overview, recentProjects, recentTasks] = await Promise.all([
-    getDashboardOverviewStatsService(userId),
-    getRecentProjectsService(userId),
-    getMyRecentTasksService(userId),
-  ]);
+  const [overview, recentProjects, recentTasks, recentActivity] =
+    await Promise.all([
+      getDashboardOverviewStatsService(userId),
+      getRecentProjectsService(userId),
+      getMyRecentTasksService(userId),
+      getRecentActivityService(userId),
+    ]);
 
   return {
     overview,
     recentProjects,
     recentTasks,
+    recentActivity,
   };
 }

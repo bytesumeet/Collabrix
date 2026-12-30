@@ -18,6 +18,7 @@ import {
   fadeUpVariants,
   staggerContainerVariants,
 } from "@/components/landing/motion-primitives";
+import { ActivityFeedList } from "@/components/activity/activity-feed-list";
 import { AssignedTaskCard } from "@/components/dashboard/assigned-task-card";
 import { ProjectOverviewCard } from "@/components/dashboard/project-overview-card";
 import { CreateProjectDialog } from "@/components/projects/create-project-dialog";
@@ -35,6 +36,7 @@ export function DashboardOverview() {
   const overview = dashboardQuery.data?.overview;
   const recentProjects = dashboardQuery.data?.recentProjects ?? [];
   const recentTasks = dashboardQuery.data?.recentTasks ?? [];
+  const recentActivity = dashboardQuery.data?.recentActivity ?? [];
 
   const activeProjectsCount = projectsQuery.data
     ? projectsQuery.data.filter((project) => project.status !== "completed")
@@ -285,22 +287,43 @@ export function DashboardOverview() {
                 Recent Activity
               </h2>
             </div>
-            <span className="rounded-md border border-border bg-muted/60 px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
-              Unavailable
-            </span>
+            {!dashboardQuery.isPending && !dashboardQuery.isError && (
+              <span className="font-mono text-xs text-muted-foreground">
+                {recentActivity.length}{" "}
+                {recentActivity.length === 1 ? "event" : "events"}
+              </span>
+            )}
           </div>
 
-          <div className="mt-5 flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-background/60 px-6 py-12 text-center">
-            <div className="flex size-10 items-center justify-center rounded-xl bg-muted text-muted-foreground">
-              <RiHistoryLine className="size-5" aria-hidden="true" />
-            </div>
-            <h3 className="mt-3 font-heading text-sm font-semibold text-foreground">
-              No activity feed available
-            </h3>
-            <p className="mt-1 max-w-xs text-xs leading-relaxed text-muted-foreground">
-              Activity tracking is not yet supported by the backend API.
-              Workspace events will appear here once available.
-            </p>
+          <div className="mt-5">
+            {dashboardQuery.isPending ? (
+              <div className="space-y-2.5" aria-label="Loading recent activity">
+                <div className="h-14 animate-pulse rounded-xl bg-muted/60" />
+                <div className="h-14 animate-pulse rounded-xl bg-muted/60" />
+                <div className="h-14 animate-pulse rounded-xl bg-muted/60" />
+              </div>
+            ) : dashboardQuery.isError ? (
+              <div className="rounded-xl border border-border bg-background/60 p-6 text-center text-xs text-muted-foreground">
+                Failed to load recent activity. Use the retry button above.
+              </div>
+            ) : recentActivity.length > 0 ? (
+              <div className="max-h-96 overflow-y-auto pr-1">
+                <ActivityFeedList items={recentActivity} showProject />
+              </div>
+            ) : (
+              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-background/60 px-6 py-12 text-center">
+                <div className="flex size-10 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+                  <RiHistoryLine className="size-5" aria-hidden="true" />
+                </div>
+                <h3 className="mt-3 font-heading text-sm font-semibold text-foreground">
+                  No recent activity yet
+                </h3>
+                <p className="mt-1 max-w-xs text-xs leading-relaxed text-muted-foreground">
+                  Task creation, updates, and submission events across your
+                  projects will appear here.
+                </p>
+              </div>
+            )}
           </div>
         </motion.section>
 

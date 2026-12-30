@@ -5,6 +5,7 @@ import { ApiResponse } from "../../utils/apiResponse.util";
 import {
   getDashboardService,
   getMyRecentTasksService,
+  getRecentActivityService,
   getRecentProjectsService,
 } from "./dashboard.service";
 
@@ -34,6 +35,20 @@ export const getMyRecentTasks = async (c: Context<AppEnv>) => {
 
   return c.json(
     new ApiResponse(STATUS_CODES.OK, "Recent tasks fetched successfully", tasks),
+    STATUS_CODES.OK,
+  );
+};
+
+export const getRecentActivity = async (c: Context<AppEnv>) => {
+  const user = c.get("user");
+  const activity = await getRecentActivityService(user.id);
+
+  return c.json(
+    new ApiResponse(
+      STATUS_CODES.OK,
+      "Recent activity fetched successfully",
+      activity,
+    ),
     STATUS_CODES.OK,
   );
 };
