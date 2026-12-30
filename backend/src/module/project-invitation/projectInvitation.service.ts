@@ -182,6 +182,7 @@ export async function createProjectInvitationService(
     throw error;
   }
 
+  let emailSent = false;
   try {
     await sendEmail({
       to: targetUser.email,
@@ -196,11 +197,15 @@ export async function createProjectInvitationService(
         EXPIRES_IN: "7 days",
       },
     });
+    emailSent = true;
   } catch (error) {
     console.error("Failed to send project invitation email:", error);
   }
 
-  return invitation;
+  return {
+    ...invitation,
+    emailSent,
+  };
 }
 
 export async function getProjectInvitationsService(
@@ -333,6 +338,7 @@ export async function resendProjectInvitationService(
   const targetUser = users.find((u) => u.id === existing.invitedUserId);
   const requester = users.find((u) => u.id === requesterId);
 
+  let emailSent = false;
   if (targetUser) {
     try {
       await sendEmail({
@@ -348,12 +354,16 @@ export async function resendProjectInvitationService(
           EXPIRES_IN: "7 days",
         },
       });
+      emailSent = true;
     } catch (error) {
       console.error("Failed to resend project invitation email:", error);
     }
   }
 
-  return updatedInvitation;
+  return {
+    ...updatedInvitation,
+    emailSent,
+  };
 }
 
 export async function revokeProjectInvitationService(

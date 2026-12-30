@@ -173,10 +173,15 @@ describe("Project Invitation Management & Activity Tracking Integration", () => 
     );
     expect(adminRes.status).toBe(201);
     const adminBody = (await adminRes.json()) as {
-      data: { id: string; role: string; status: string };
+      message: string;
+      data: { id: string; role: string; status: string; emailSent: boolean };
     };
     expect(adminBody.data.role).toBe(PROJECT_ROLE.ADMIN);
     expect(adminBody.data.status).toBe("pending");
+    expect(adminBody.data.emailSent).toBe(false);
+    expect(adminBody.message).toBe(
+      "Invitation created, but email sending failed. Please retry.",
+    );
     adminInvitationId = adminBody.data.id;
 
     const dupRes = await authedRequest(
@@ -274,9 +279,14 @@ describe("Project Invitation Management & Activity Tracking Integration", () => 
     );
     expect(resendRes.status).toBe(200);
     const resendBody = (await resendRes.json()) as {
-      data: { id: string; expiresAt: string };
+      message: string;
+      data: { id: string; expiresAt: string; emailSent: boolean };
     };
     expect(resendBody.data.id).toBe(adminInvitationId);
+    expect(resendBody.data.emailSent).toBe(false);
+    expect(resendBody.message).toBe(
+      "Invitation remains pending, but email sending failed. Please retry.",
+    );
     expect(new Date(resendBody.data.expiresAt).getTime()).toBeGreaterThan(
       beforeInv.expiresAt.getTime(),
     );

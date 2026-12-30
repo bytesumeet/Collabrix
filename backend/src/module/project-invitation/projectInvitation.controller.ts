@@ -35,8 +35,12 @@ export const createProjectInvitation = async (c: Context<AppEnv>) => {
     role,
   );
 
+  const message = invitation.emailSent
+    ? "Project invitation sent successfully"
+    : "Invitation created, but email sending failed. Please retry.";
+
   return c.json(
-    new ApiResponse(STATUS_CODES.CREATED, "Project invitation sent successfully", invitation),
+    new ApiResponse(STATUS_CODES.CREATED, message, invitation),
     STATUS_CODES.CREATED,
   );
 };
@@ -64,8 +68,12 @@ export const resendProjectInvitation = async (c: Context<AppEnv>) => {
     user.id,
   );
 
+  const message = invitation.emailSent
+    ? "Project invitation resent successfully"
+    : "Invitation remains pending, but email sending failed. Please retry.";
+
   return c.json(
-    new ApiResponse(STATUS_CODES.OK, "Project invitation resent successfully", invitation),
+    new ApiResponse(STATUS_CODES.OK, message, invitation),
     STATUS_CODES.OK,
   );
 };
