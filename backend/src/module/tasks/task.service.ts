@@ -3,11 +3,14 @@ import { db } from "../../db";
 import { projectsTable } from "../../db/schema/project.schema";
 import { projectMembersTable } from "../../db/schema/projectMember.schema";
 import { tasksTable } from "../../db/schema/task.schema";
+import { taskActivitiesTable } from "../../db/schema/taskActivity.schema";
 import {
   PROJECT_ROLE,
   STATUS_CODES,
+  TASK_ACTIVITY_EVENT,
   TASK_PRIORITY,
   TASK_STATUS,
+  type TaskActivityEventType,
   type TaskPriority,
   type TaskStatus,
 } from "../../constants";
@@ -111,6 +114,14 @@ export async function createTaskService({
         createdAt: tasksTable.createdAt,
         updatedAt: tasksTable.updatedAt,
       });
+
+    await tx.insert(taskActivitiesTable).values({
+      taskId: task.id,
+      projectId,
+      actorId: requesterId,
+      eventType: TASK_ACTIVITY_EVENT.TASK_CREATED,
+      metadata: { title: task.title },
+    });
 
     await touchProjectActivity(tx, projectId);
     return task;
@@ -254,6 +265,12 @@ export async function updateTaskService({
     .select({
       id: tasksTable.id,
       projectId: tasksTable.projectId,
+      title: tasksTable.title,
+      description: tasksTable.description,
+      status: tasksTable.status,
+      priority: tasksTable.priority,
+      assignedTo: tasksTable.assignedTo,
+      dueDate: tasksTable.dueDate,
     })
     .from(tasksTable)
     .where(
@@ -331,6 +348,78 @@ export async function updateTaskService({
         updatedAt: tasksTable.updatedAt,
       });
 
+    const activityRows: {
+      taskId: string;
+      projectId: string;
+      actorId: string;
+      eventType: TaskActivityEventType;
+      metadata: Record<string, unknown>;
+    }[] = [];
+
+    if (status !== undefined && status !== task.status) {
+      let eventType: TaskActivityEventType = TASK_ACTIVITY_EVENT.STATUS_CHANGED;
+      if (status === TASK_STATUS.COMPLETED) {
+        eventType = TASK_ACTIVITY_EVENT.TASK_COMPLETED;
+      } else if (task.status === TASK_STATUS.COMPLETED) {
+        eventType = TASK_ACTIVITY_EVENT.TASK_REOPENED;
+      }
+      activityRows.push({
+        taskId: task.id,
+        projectId: task.projectId,
+        actorId: requesterId,
+        eventType,
+        metadata: { from: task.status, to: status },
+      });
+    }
+
+    if (priority !== undefined && priority !== task.priority) {
+      activityRows.push({
+        taskId: task.id,
+        projectId: task.projectId,
+        actorId: requesterId,
+        eventType: TASK_ACTIVITY_EVENT.PRIORITY_CHANGED,
+        metadata: { from: task.priority, to: priority },
+      });
+    }
+
+    if (assignedTo !== undefined && assignedTo !== task.assignedTo) {
+      activityRows.push({
+        taskId: task.id,
+        projectId: task.projectId,
+        actorId: requesterId,
+        eventType: TASK_ACTIVITY_EVENT.ASSIGNEE_CHANGED,
+        metadata: { from: task.assignedTo, to: assignedTo },
+      });
+    }
+
+    const changedGeneralFields: string[] = [];
+    if (title !== undefined && title !== task.title) {
+      changedGeneralFields.push("title");
+    }
+    if (description !== undefined && description !== task.description) {
+      changedGeneralFields.push("description");
+    }
+    if (
+      dueDate !== undefined &&
+      (dueDate ? dueDate.getTime() : null) !==
+        (task.dueDate ? task.dueDate.getTime() : null)
+    ) {
+      changedGeneralFields.push("dueDate");
+    }
+    if (changedGeneralFields.length > 0) {
+      activityRows.push({
+        taskId: task.id,
+        projectId: task.projectId,
+        actorId: requesterId,
+        eventType: TASK_ACTIVITY_EVENT.TASK_UPDATED,
+        metadata: { fields: changedGeneralFields },
+      });
+    }
+
+    if (activityRows.length > 0) {
+      await tx.insert(taskActivitiesTable).values(activityRows);
+    }
+
     await touchProjectActivity(tx, task.projectId);
     return updatedTask;
   });
@@ -345,6 +434,12 @@ export async function deleteTaskService(
     .select({
       id: tasksTable.id,
       projectId: tasksTable.projectId,
+      title: tasksTable.title,
+      description: tasksTable.description,
+      status: tasksTable.status,
+      priority: tasksTable.priority,
+      assignedTo: tasksTable.assignedTo,
+      dueDate: tasksTable.dueDate,
     })
     .from(tasksTable)
     .where(

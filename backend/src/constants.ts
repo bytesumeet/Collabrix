@@ -99,6 +99,26 @@ export const TASK_PRIORITY_VALUES = [
   TASK_PRIORITY.HIGH,
 ] as const;
 
+export const TASK_ACTIVITY_EVENT = {
+  TASK_CREATED: "task_created",
+  TASK_UPDATED: "task_updated",
+  STATUS_CHANGED: "status_changed",
+  PRIORITY_CHANGED: "priority_changed",
+  ASSIGNEE_CHANGED: "assignee_changed",
+  TASK_COMPLETED: "task_completed",
+  TASK_REOPENED: "task_reopened",
+} as const;
+
+export const TASK_ACTIVITY_EVENT_VALUES = [
+  TASK_ACTIVITY_EVENT.TASK_CREATED,
+  TASK_ACTIVITY_EVENT.TASK_UPDATED,
+  TASK_ACTIVITY_EVENT.STATUS_CHANGED,
+  TASK_ACTIVITY_EVENT.PRIORITY_CHANGED,
+  TASK_ACTIVITY_EVENT.ASSIGNEE_CHANGED,
+  TASK_ACTIVITY_EVENT.TASK_COMPLETED,
+  TASK_ACTIVITY_EVENT.TASK_REOPENED,
+] as const;
+
 export const ACCESS_TOKEN_TTL_SECONDS = 60 * 60;
 export const REFRESH_TOKEN_TTL_SECONDS = 60 * 60 * 24 * 90;
 export const EMAIL_VERIFICATION_TTL_MS = 15 * 60 * 1000;
@@ -118,3 +138,5 @@ export type InvitationStatus = (typeof INVITATION_STATUS_VALUES)[number];
 export type TaskStatus = (typeof TASK_STATUS_VALUES)[number];
 
 export type TaskPriority = (typeof TASK_PRIORITY_VALUES)[number];
+
+export type TaskActivityEventType = (typeof TASK_ACTIVITY_EVENT_VALUES)[number];
