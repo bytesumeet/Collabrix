@@ -82,7 +82,9 @@ export function MobileSidebar({ open, onClose }: MobileSidebarProps) {
                 const isActive =
                   (item.href === "/dashboard" && pathname === "/dashboard") ||
                   (item.href === "/projects" &&
-                    pathname.startsWith("/projects"));
+                    pathname.startsWith("/projects")) ||
+                  (item.href === "/my-tasks" &&
+                    pathname.startsWith("/my-tasks"));
 
                 return (
                   <Link

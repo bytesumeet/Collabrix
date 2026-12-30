@@ -7,6 +7,7 @@ import { RiArrowRightSLine } from "@remixicon/react";
 const SEGMENT_LABELS: Record<string, string> = {
   dashboard: "Overview",
   projects: "My Projects",
+  "my-tasks": "My Tasks",
   tasks: "Tasks",
   team: "Team Members",
   settings: "Settings",

@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils";
 export const DASHBOARD_NAV_ITEMS = [
   { label: "Overview", href: "/dashboard", icon: RiDashboardLine },
   { label: "My Projects", href: "/projects", icon: RiFolder3Line },
-  { label: "My Tasks", href: "/dashboard#tasks", icon: RiTaskLine },
+  { label: "My Tasks", href: "/my-tasks", icon: RiTaskLine },
   { label: "Team Members", href: "/dashboard#team", icon: RiTeamLine },
   { label: "Settings", href: "/dashboard#settings", icon: RiSettings3Line },
 ] as const;
@@ -64,7 +64,8 @@ export function DashboardSidebar({ collapsed }: DashboardSidebarProps) {
           const Icon = item.icon;
           const isActive =
             (item.href === "/dashboard" && pathname === "/dashboard") ||
-            (item.href === "/projects" && pathname.startsWith("/projects"));
+            (item.href === "/projects" && pathname.startsWith("/projects")) ||
+            (item.href === "/my-tasks" && pathname.startsWith("/my-tasks"));
 
           return (
             <Link
