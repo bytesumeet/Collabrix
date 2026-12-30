@@ -140,16 +140,17 @@ export function ProjectTasksPreview({
                       />
                     )}
                     <div className="min-w-0">
-                      <p
+                      <Link
+                        href={`/projects/${projectId}/tasks/${task.id}`}
                         className={cn(
-                          "truncate text-sm font-medium",
+                          "block truncate text-sm font-medium transition-colors hover:text-primary",
                           task.status === "completed"
                             ? "text-muted-foreground line-through"
                             : "text-foreground"
                         )}
                       >
                         {task.title}
-                      </p>
+                      </Link>
                       <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
                         {assigneeUsername && (
                           <span className="font-mono">@{assigneeUsername}</span>

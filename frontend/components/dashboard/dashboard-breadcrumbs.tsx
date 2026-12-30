@@ -24,17 +24,23 @@ export function DashboardBreadcrumbs() {
     (segments[2] === "tasks" ||
       segments[2] === "members" ||
       segments[2] === "invitations");
+  const isTaskDetail =
+    segments.length === 4 &&
+    segments[0] === "projects" &&
+    segments[2] === "tasks";
   const currentSegment = segments[segments.length - 1] ?? "dashboard";
-  const currentLabel = isProjectSubpage
-    ? segments[2] === "tasks"
-      ? "Tasks"
-      : segments[2] === "members"
-        ? "Members"
-        : "Invitations"
-    : isProjectDetail
-      ? "Project Details"
-      : (SEGMENT_LABELS[currentSegment] ??
-        currentSegment.charAt(0).toUpperCase() + currentSegment.slice(1));
+  const currentLabel = isTaskDetail
+    ? "Task Details"
+    : isProjectSubpage
+      ? segments[2] === "tasks"
+        ? "Tasks"
+        : segments[2] === "members"
+          ? "Members"
+          : "Invitations"
+      : isProjectDetail
+        ? "Project Details"
+        : (SEGMENT_LABELS[currentSegment] ??
+          currentSegment.charAt(0).toUpperCase() + currentSegment.slice(1));
 
   return (
     <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-sm">
@@ -58,7 +64,7 @@ export function DashboardBreadcrumbs() {
           </Link>
         </>
       )}
-      {isProjectSubpage && projectIdSegment && (
+      {(isProjectSubpage || isTaskDetail) && projectIdSegment && (
         <>
           <RiArrowRightSLine
             className="size-4 text-muted-foreground/70"
@@ -69,6 +75,20 @@ export function DashboardBreadcrumbs() {
             className="text-muted-foreground transition-colors hover:text-foreground"
           >
             Project Details
+          </Link>
+        </>
+      )}
+      {isTaskDetail && projectIdSegment && (
+        <>
+          <RiArrowRightSLine
+            className="size-4 text-muted-foreground/70"
+            aria-hidden="true"
+          />
+          <Link
+            href={`/projects/${projectIdSegment}/tasks`}
+            className="text-muted-foreground transition-colors hover:text-foreground"
+          >
+            Tasks
           </Link>
         </>
       )}

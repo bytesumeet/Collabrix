@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { motion } from "motion/react";
 import {
+  RiArrowRightLine,
   RiCalendarLine,
   RiCheckboxBlankCircleLine,
   RiCheckboxCircleFill,
@@ -57,16 +59,25 @@ export function TaskCard({ task, assigneeUsername }: TaskCardProps) {
         )}
 
         <div className="min-w-0 space-y-1">
-          <h3
-            className={cn(
-              "font-heading text-sm font-semibold sm:text-base",
-              isCompleted
-                ? "text-muted-foreground line-through"
-                : "text-card-foreground"
-            )}
+          <Link
+            href={`/projects/${task.projectId}/tasks/${task.id}`}
+            className="group/title inline-flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            {task.title}
-          </h3>
+            <h3
+              className={cn(
+                "font-heading text-sm font-semibold transition-colors group-hover/title:text-primary sm:text-base",
+                isCompleted
+                  ? "text-muted-foreground line-through"
+                  : "text-card-foreground"
+              )}
+            >
+              {task.title}
+            </h3>
+            <RiArrowRightLine
+              className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-all duration-150 group-hover/title:translate-x-0.5 group-hover/title:text-primary group-hover/title:opacity-100"
+              aria-hidden="true"
+            />
+          </Link>
 
           {task.description?.trim() && (
             <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
