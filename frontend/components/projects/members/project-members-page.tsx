@@ -313,7 +313,11 @@ export function ProjectMembersPage() {
         projectTitle={project.title}
         open={inviteOpen}
         onOpenChange={setInviteOpen}
-        onInvited={(email) => setStatusNotice(`Invitation sent to ${email}.`)}
+        onInvited={(email, emailSent, message) =>
+          setStatusNotice(
+            emailSent ? `Invitation sent to ${email}.` : message
+          )
+        }
       />
     </div>
   );

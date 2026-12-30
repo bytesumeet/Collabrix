@@ -6,6 +6,7 @@ const STATUS_LABELS: Record<InvitationStatus, string> = {
   accepted: "Accepted",
   rejected: "Rejected",
   expired: "Expired",
+  revoked: "Revoked",
 };
 
 interface InvitationStatusBadgeProps {
@@ -25,7 +26,7 @@ export function InvitationStatusBadge({
           "border-primary/30 bg-primary/12 text-primary",
         status === "accepted" &&
           "border-border bg-secondary text-secondary-foreground",
-        status === "rejected" &&
+        (status === "rejected" || status === "revoked") &&
           "border-destructive/30 bg-destructive/10 text-destructive",
         status === "expired" &&
           "border-border bg-muted text-muted-foreground",

@@ -26,7 +26,7 @@ interface InviteMemberDialogProps {
   projectTitle?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onInvited?: (email: string) => void;
+  onInvited?: (email: string, emailSent: boolean, message: string) => void;
 }
 
 export function InviteMemberDialog({
@@ -62,10 +62,14 @@ export function InviteMemberDialog({
     setServerError(null);
 
     try {
-      await createMutation.mutateAsync(values);
+      const response = await createMutation.mutateAsync(values);
       reset();
       onOpenChange(false);
-      onInvited?.(values.email);
+      onInvited?.(
+        values.email,
+        response.data.emailSent,
+        response.message
+      );
     } catch (error) {
       if (error instanceof ApiClientError) {
         setServerError(error.message);

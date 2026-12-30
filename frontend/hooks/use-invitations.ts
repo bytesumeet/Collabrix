@@ -17,6 +17,9 @@ export const MY_PENDING_INVITATIONS_QUERY_KEY = [
   "me",
 ] as const;
 
+export const projectInvitationsQueryKey = (projectId: string) =>
+  ["projects", projectId, "invitations"] as const;
+
 export function useMyPendingInvitations(enabled = true) {
   return useQuery({
     queryKey: MY_PENDING_INVITATIONS_QUERY_KEY,
@@ -25,6 +28,22 @@ export function useMyPendingInvitations(enabled = true) {
       return response.data;
     },
     enabled,
+  });
+}
+
+export function useProjectInvitations(
+  projectId: string | null,
+  enabled = true
+) {
+  return useQuery({
+    queryKey: projectInvitationsQueryKey(projectId ?? ""),
+    queryFn: async () => {
+      const response = await invitationService.getProjectInvitations(
+        projectId!
+      );
+      return response.data;
+    },
+    enabled: Boolean(projectId) && enabled,
   });
 }
 
@@ -37,7 +56,48 @@ export function useCreateProjectInvitation(projectId: string) {
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({
+          queryKey: projectInvitationsQueryKey(projectId),
+        }),
+        queryClient.invalidateQueries({
           queryKey: projectMembersQueryKey(projectId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: projectDetailsQueryKey(projectId),
+        }),
+      ]);
+    },
+  });
+}
+
+export function useResendProjectInvitation(projectId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (invitationId: string) =>
+      invitationService.resendInvitation(projectId, invitationId),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: projectInvitationsQueryKey(projectId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: projectDetailsQueryKey(projectId),
+        }),
+      ]);
+    },
+  });
+}
+
+export function useRevokeProjectInvitation(projectId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (invitationId: string) =>
+      invitationService.revokeInvitation(projectId, invitationId),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: projectInvitationsQueryKey(projectId),
         }),
         queryClient.invalidateQueries({
           queryKey: projectDetailsQueryKey(projectId),

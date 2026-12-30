@@ -80,17 +80,43 @@ export type InvitationStatus =
   | "pending"
   | "accepted"
   | "rejected"
-  | "expired";
+  | "expired"
+  | "revoked";
 
 export interface ProjectInvitationRecord {
   id: string;
   projectId: string;
   invitedBy: string;
   invitedUserId: string;
+  role: ProjectRole;
   status: InvitationStatus;
   expiresAt: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface ProjectInvitationMutationResponse
+  extends ProjectInvitationRecord {
+  emailSent: boolean;
+}
+
+export interface ProjectSentInvitationItem {
+  id: string;
+  projectId: string;
+  role: ProjectRole;
+  status: InvitationStatus;
+  expiresAt: string;
+  createdAt: string;
+  updatedAt: string;
+  invitedUser: {
+    id: string;
+    username: string;
+    email: string;
+  };
+  invitedBy: {
+    id: string;
+    username: string;
+  };
 }
 
 export interface MyPendingInvitationItem {
