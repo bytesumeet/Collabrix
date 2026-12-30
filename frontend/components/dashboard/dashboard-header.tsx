@@ -2,13 +2,13 @@
 
 import {
   RiMenuLine,
-  RiNotification3Line,
-  RiSearchLine,
   RiSideBarLine,
 } from "@remixicon/react";
 import { ThemeToggle } from "@/components/landing/theme-toggle";
 import { DashboardBreadcrumbs } from "@/components/dashboard/dashboard-breadcrumbs";
+import { NotificationBell } from "@/components/dashboard/notification-bell";
 import { UserProfileMenu } from "@/components/dashboard/user-menu";
+import { WorkspaceCommandPalette } from "@/components/dashboard/workspace-command-palette";
 import { Button } from "@/components/ui/button";
 import type { AuthUser } from "@/types/auth";
 
@@ -57,31 +57,9 @@ export function DashboardHeader({
       </div>
 
       <div className="flex items-center gap-2 sm:gap-2.5">
-        {/* Search UI (visual only) */}
-        <div className="hidden items-center gap-2 rounded-lg border border-border bg-card/80 px-2.5 py-1.5 text-xs text-muted-foreground md:flex md:w-56 lg:w-64">
-          <RiSearchLine className="size-3.5 shrink-0" aria-hidden="true" />
-          <input
-            type="search"
-            aria-label="Search workspace"
-            placeholder="Search workspace..."
-            className="w-full bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground"
-          />
-          <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-            ⌘K
-          </kbd>
-        </div>
+        <WorkspaceCommandPalette />
 
-        {/* Notification icon (visual only) */}
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label="Notifications"
-          title="Notifications"
-          className="text-muted-foreground hover:text-foreground"
-        >
-          <RiNotification3Line className="size-4" aria-hidden="true" />
-        </Button>
+        <NotificationBell />
 
         <ThemeToggle />
 
