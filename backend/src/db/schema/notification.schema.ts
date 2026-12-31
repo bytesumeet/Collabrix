@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   boolean,
   index,
@@ -5,6 +6,7 @@ import {
   pgTable,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
@@ -40,12 +42,20 @@ export const notificationsTable = pgTable(
       onDelete: "cascade",
     }),
     isRead: boolean().notNull().default(false),
+    dedupeKey: varchar({ length: 200 }),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     index("notifications_recipient_id_idx").on(table.recipientId),
     index("notifications_recipient_read_idx").on(table.recipientId, table.isRead),
+    index("notifications_recipient_created_idx").on(
+      table.recipientId,
+      table.createdAt,
+    ),
     index("notifications_created_at_idx").on(table.createdAt),
+    uniqueIndex("notifications_dedupe_key_uidx")
+      .on(table.dedupeKey)
+      .where(sql`${table.dedupeKey} IS NOT NULL`),
   ],
 );
 

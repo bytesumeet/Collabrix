@@ -38,6 +38,13 @@ const envSchema = z.object({
     emptyToUndefined,
     z.string().min(1).default("http://localhost:5173"),
   ),
+  TRUST_PROXY: z.preprocess(
+    emptyToUndefined,
+    z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((val) => val === "true"),
+  ),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);
@@ -62,4 +69,5 @@ export const {
   NODE_ENV,
   APP_URL,
   CORS_ORIGIN,
+  TRUST_PROXY,
 } = parsedEnv.data;

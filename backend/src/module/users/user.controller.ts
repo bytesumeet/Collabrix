@@ -63,12 +63,12 @@ export const registerUser = async (c: Context) => {
   const payload = await parseValidatedBody(c, registerUserSchema);
   const user = await registerUserService(payload);
 
+  const message = user.emailSent
+    ? "Account created successfully. Please check your email to verify your account."
+    : "Account created, but we could not send the verification email. Please request a new verification link.";
+
   return c.json(
-    new ApiResponse(
-      STATUS_CODES.CREATED,
-      "User created successfully. Please verify your email.",
-      user,
-    ),
+    new ApiResponse(STATUS_CODES.CREATED, message, user),
     STATUS_CODES.CREATED,
   );
 };

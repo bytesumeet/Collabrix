@@ -16,6 +16,7 @@ export interface AuthUser {
   username: string;
   email: string;
   isEmailVerified: boolean;
+  emailSent?: boolean;
   createdAt?: string;
   updatedAt?: string;
 }

@@ -30,6 +30,11 @@ export const taskActivitiesTable = pgTable(
     index("task_activities_task_id_idx").on(table.taskId),
     index("task_activities_project_id_idx").on(table.projectId),
     index("task_activities_created_at_idx").on(table.createdAt),
+    index("task_activities_project_created_idx").on(
+      table.projectId,
+      table.createdAt,
+    ),
+    index("task_activities_task_created_idx").on(table.taskId, table.createdAt),
   ],
 );
 

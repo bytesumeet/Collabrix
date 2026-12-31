@@ -28,6 +28,7 @@ export const taskCommentsTable = pgTable(
     index("task_comments_task_id_idx").on(table.taskId),
     index("task_comments_project_id_idx").on(table.projectId),
     index("task_comments_author_id_idx").on(table.authorId),
+    index("task_comments_task_created_idx").on(table.taskId, table.createdAt),
   ],
 );
 

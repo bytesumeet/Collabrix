@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import { sign, verify } from "hono/jwt";
 import { and, eq, ne, or, sql } from "drizzle-orm";
 import { usersTable } from "../../db/schema/user.schema";
@@ -32,6 +33,37 @@ function hashPassword(password: string) {
   });
 }
 
+const SHA256_HEX_REGEX = /^[0-9a-f]{64}$/;
+
+export function hashRefreshToken(token: string): string {
+  return Bun.CryptoHasher.hash("sha256", token, "hex");
+}
+
+function safeTokenEqual(a: string | null | undefined, b: string): boolean {
+  if (!a) return false;
+  const bufA = Buffer.from(a, "utf8");
+  const bufB = Buffer.from(b, "utf8");
+  if (bufA.length !== bufB.length) return false;
+  return timingSafeEqual(bufA, bufB);
+}
+
+function matchesStoredRefreshToken(
+  storedValue: string | null,
+  incomingToken: string,
+): boolean {
+  if (!storedValue) return false;
+
+  // Modern format: SHA-256 hex digest (64 lowercase hex characters)
+  if (SHA256_HEX_REGEX.test(storedValue)) {
+    return safeTokenEqual(storedValue, hashRefreshToken(incomingToken));
+  }
+
+  // Legacy migration path: plaintext JWT stored before hashing was introduced.
+  // Verified with constant-time comparison and immediately replaced with its
+  // SHA-256 digest on rotation.
+  return safeTokenEqual(storedValue, incomingToken);
+}
+
 function generateTemporaryToken(ttlMs: number) {
   const unHashedToken = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("hex");
   const hashedToken = Bun.CryptoHasher.hash("sha256", unHashedToken, "hex");
@@ -56,27 +88,18 @@ async function sendVerificationEmail(
 }
 
 async function generateAccessAndRefreshToken(
-  userId: string,
+  user: {
+    id: string;
+    username: string;
+    email: string;
+    isEmailVerified: boolean;
+    tokenVersion: number;
+  },
 ): Promise<{ accessToken: string; refreshToken: string }> {
-  const [user] = await db
-    .select({
-      id: usersTable.id,
-      username: usersTable.username,
-      email: usersTable.email,
-      isEmailVerified: usersTable.isEmailVerified,
-      tokenVersion: usersTable.tokenVersion,
-    })
-    .from(usersTable)
-    .where(eq(usersTable.id, userId))
-    .limit(1);
-
-  if (!user) {
-    throw new ApiError(STATUS_CODES.INTERNAL_SERVER_ERROR, "Failed to generate token");
-  }
-
   const now = Math.floor(Date.now() / 1000);
   const accessToken = await sign(
     {
+      jti: crypto.randomUUID(),
       sub: user.id,
       username: user.username,
       email: user.email,
@@ -89,6 +112,7 @@ async function generateAccessAndRefreshToken(
   );
   const refreshToken = await sign(
     {
+      jti: crypto.randomUUID(),
       sub: user.id,
       tokenVersion: user.tokenVersion,
       exp: now + REFRESH_TOKEN_TTL_SECONDS,
@@ -147,9 +171,18 @@ export async function registerUserService({ username, email, password }: Registe
     isEmailVerified: usersTable.isEmailVerified,
   });
 
-  await sendVerificationEmail(user, unHashedToken);
+  let emailSent = false;
+  try {
+    await sendVerificationEmail(user, unHashedToken);
+    emailSent = true;
+  } catch (error) {
+    console.error("Failed to send verification email during sign-up:", error);
+  }
 
-  return user;
+  return {
+    ...user,
+    emailSent,
+  };
 }
 
 export async function loginUserService({ email, password }: LoginUserInput) {
@@ -173,8 +206,11 @@ export async function loginUserService({ email, password }: LoginUserInput) {
     throw new ApiError(STATUS_CODES.FORBIDDEN, "Please verify your email before logging in");
   }
 
-  const { accessToken, refreshToken } = await generateAccessAndRefreshToken(user.id);
-  await db.update(usersTable).set({ refreshToken }).where(eq(usersTable.id, user.id));
+  const { accessToken, refreshToken } = await generateAccessAndRefreshToken(user);
+  await db
+    .update(usersTable)
+    .set({ refreshToken: hashRefreshToken(refreshToken) })
+    .where(eq(usersTable.id, user.id));
 
   return {
     user: {
@@ -221,7 +257,7 @@ export async function refreshAccessTokenService(incomingRefreshToken: string) {
 
   const [user] = await db.select().from(usersTable).where(eq(usersTable.id, userId)).limit(1);
 
-  if (!user || user.refreshToken !== incomingRefreshToken) {
+  if (!user || !matchesStoredRefreshToken(user.refreshToken, incomingRefreshToken)) {
     throw new ApiError(STATUS_CODES.UNAUTHORIZED, "Unauthorized");
   }
 
@@ -230,14 +266,15 @@ export async function refreshAccessTokenService(incomingRefreshToken: string) {
     throw new ApiError(STATUS_CODES.UNAUTHORIZED, "Unauthorized");
   }
 
-  const { accessToken, refreshToken } = await generateAccessAndRefreshToken(userId);
+  const storedTokenForCas = user.refreshToken!;
+  const { accessToken, refreshToken } = await generateAccessAndRefreshToken(user);
   const [rotated] = await db
     .update(usersTable)
-    .set({ refreshToken })
+    .set({ refreshToken: hashRefreshToken(refreshToken) })
     .where(
       and(
         eq(usersTable.id, user.id),
-        eq(usersTable.refreshToken, incomingRefreshToken),
+        eq(usersTable.refreshToken, storedTokenForCas),
       ),
     )
     .returning({ id: usersTable.id });

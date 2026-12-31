@@ -1,23 +1,23 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import {
   RiArrowDownSLine,
   RiLoader4Line,
   RiLogoutBoxRLine,
-  RiSettings3Line,
-  RiUserLine,
 } from "@remixicon/react";
 import { EASE_OUT_EXPO } from "@/components/landing/motion-primitives";
 import { useSignOut } from "@/hooks/use-auth";
+import { ApiClientError } from "@/lib/api-client";
 import type { AuthUser } from "@/types/auth";
 import { cn } from "@/lib/utils";
 
 interface UserMenuProps {
   user: AuthUser;
+  redirectOnLogout?: boolean;
+  onSignOutError?: (message: string) => void;
 }
 
 function getInitials(username: string): string {
@@ -25,7 +25,11 @@ function getInitials(username: string): string {
   return (cleaned.slice(0, 2) || "CL").toUpperCase();
 }
 
-export function UserProfileMenu({ user }: UserMenuProps) {
+export function UserProfileMenu({
+  user,
+  redirectOnLogout = true,
+  onSignOutError,
+}: UserMenuProps) {
   const [open, setOpen] = React.useState(false);
   const containerRef = React.useRef<HTMLDivElement>(null);
   const router = useRouter();
@@ -60,9 +64,17 @@ export function UserProfileMenu({ user }: UserMenuProps) {
   const handleLogout = async () => {
     try {
       await signOutMutation.mutateAsync();
-    } finally {
       setOpen(false);
-      router.replace("/sign-in");
+      if (redirectOnLogout) {
+        router.replace("/sign-in");
+      }
+    } catch (error) {
+      setOpen(false);
+      onSignOutError?.(
+        error instanceof ApiClientError
+          ? error.message
+          : "Unable to sign out right now. Please try again."
+      );
     }
   };
 
@@ -110,35 +122,7 @@ export function UserProfileMenu({ user }: UserMenuProps) {
               </p>
             </div>
 
-            <div className="py-1">
-              <Link
-                href="/settings"
-                role="menuitem"
-                onClick={() => setOpen(false)}
-                className="flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
-              >
-                <RiUserLine
-                  className="size-4 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <span>Profile</span>
-              </Link>
-
-              <Link
-                href="/settings"
-                role="menuitem"
-                onClick={() => setOpen(false)}
-                className="flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
-              >
-                <RiSettings3Line
-                  className="size-4 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <span>Settings</span>
-              </Link>
-            </div>
-
-            <div className="border-t border-border/70 pt-1">
+            <div className="pt-1">
               <button
                 type="button"
                 role="menuitem"

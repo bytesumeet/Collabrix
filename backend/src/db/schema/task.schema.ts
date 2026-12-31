@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { index, pgEnum, pgTable, text, timestamp, uuid, varchar } from "drizzle-orm/pg-core";
 import {
   TASK_PRIORITY,
@@ -38,6 +39,11 @@ export const tasksTable = pgTable(
     index("tasks_project_id_idx").on(table.projectId),
     index("tasks_assigned_to_idx").on(table.assignedTo),
     index("tasks_status_idx").on(table.status),
+    index("tasks_project_created_idx").on(table.projectId, table.createdAt),
+    index("tasks_assigned_updated_idx").on(table.assignedTo, table.updatedAt),
+    index("tasks_active_due_date_idx")
+      .on(table.dueDate)
+      .where(sql`${table.dueDate} IS NOT NULL AND ${table.status} <> 'completed'`),
   ],
 );
 

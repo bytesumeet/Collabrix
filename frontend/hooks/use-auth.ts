@@ -63,9 +63,12 @@ export function useSignOut() {
 
   return useMutation({
     mutationFn: () => authService.signOut(),
-    onSettled: () => {
+    onSuccess: () => {
       clearUser();
-      queryClient.clear();
+      queryClient.setQueryData(AUTH_QUERY_KEY, null);
+      queryClient.removeQueries({
+        predicate: (query) => query.queryKey[0] !== AUTH_QUERY_KEY[0],
+      });
     },
   });
 }
