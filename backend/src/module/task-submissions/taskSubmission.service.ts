@@ -133,8 +133,16 @@ async function assertCanReviewTaskSubmission(
   projectId: string,
   taskAssignedTo: string | null,
   submitterId: string,
+  requesterId: string,
   requesterRole: string,
 ) {
+  if (submitterId === requesterId) {
+    throw new ApiError(
+      STATUS_CODES.FORBIDDEN,
+      "You cannot review your own submission",
+    );
+  }
+
   if (
     requesterRole !== PROJECT_ROLE.OWNER &&
     requesterRole !== PROJECT_ROLE.ADMIN
@@ -635,6 +643,7 @@ export async function approveTaskSubmissionService(
     projectId,
     task.assignedTo,
     submission.submitterId,
+    requesterId,
     membership.role,
   );
 
@@ -760,6 +769,7 @@ export async function requestChangesTaskSubmissionService(
     projectId,
     task.assignedTo,
     submission.submitterId,
+    requesterId,
     membership.role,
   );
 

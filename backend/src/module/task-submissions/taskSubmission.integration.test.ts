@@ -420,6 +420,60 @@ describe("Task Submissions API", () => {
     expect(ownerApproveRes.status).toBe(200);
   });
 
+  it("prevents project owner from reviewing their own submission", async () => {
+    const [ownerTask] = await db
+      .insert(tasksTable)
+      .values({
+        projectId,
+        title: "Owner-assigned task",
+        description: "Owner must not self-review",
+        assignedTo: owner.id,
+        createdBy: owner.id,
+      })
+      .returning({ id: tasksTable.id });
+
+    const submitRes = await app.request(
+      `/api/v1/projects/${projectId}/tasks/${ownerTask.id}/submissions`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Cookie: owner.cookie,
+        },
+        body: JSON.stringify({ description: "Owner work submission" }),
+      },
+    );
+    expect(submitRes.status).toBe(201);
+    const submitBody = await submitRes.json();
+    const ownerSubmissionId = submitBody.data.id as string;
+
+    const ownerApproveRes = await app.request(
+      `/api/v1/projects/${projectId}/tasks/${ownerTask.id}/submissions/${ownerSubmissionId}/approve`,
+      {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Cookie: owner.cookie,
+        },
+        body: JSON.stringify({ feedback: "Self approve" }),
+      },
+    );
+    expect(ownerApproveRes.status).toBe(403);
+
+    const ownerChangesRes = await app.request(
+      `/api/v1/projects/${projectId}/tasks/${ownerTask.id}/submissions/${ownerSubmissionId}/request-changes`,
+      {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Cookie: owner.cookie,
+        },
+        body: JSON.stringify({ feedback: "Self request changes" }),
+      },
+    );
+    expect(ownerChangesRes.status).toBe(403);
+  });
+
   it("enforces single active submission per task under concurrent requests", async () => {
     const [concurrentTask] = await db
       .insert(tasksTable)

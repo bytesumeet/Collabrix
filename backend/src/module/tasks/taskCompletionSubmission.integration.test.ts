@@ -378,5 +378,39 @@ describe("Enforce Work Submission Before Task Completion", () => {
       },
     );
     expect(badUpdateRes.status).toBe(400);
+
+    // Create task with dueDate in the past -> 400
+    const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+    const pastCreateRes = await app.request(
+      `/api/v1/projects/${boundedProjectId}/tasks`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Cookie: owner.cookie,
+        },
+        body: JSON.stringify({
+          title: "Past Due Task",
+          dueDate: yesterday,
+        }),
+      },
+    );
+    expect(pastCreateRes.status).toBe(400);
+
+    // Update task dueDate to the past -> 400
+    const pastUpdateRes = await app.request(
+      `/api/v1/projects/${boundedProjectId}/tasks/${okTask.data.id}`,
+      {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Cookie: owner.cookie,
+        },
+        body: JSON.stringify({ dueDate: yesterday }),
+      },
+    );
+    expect(pastUpdateRes.status).toBe(400);
   }, 15000);
 });

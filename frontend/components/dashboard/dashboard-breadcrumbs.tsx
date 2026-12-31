@@ -8,6 +8,8 @@ const SEGMENT_LABELS: Record<string, string> = {
   dashboard: "Overview",
   projects: "My Projects",
   "my-tasks": "My Tasks",
+  calendar: "Calendar",
+  notifications: "Notifications",
   tasks: "Tasks",
   team: "Team Members",
   settings: "Settings",
@@ -24,7 +26,8 @@ export function DashboardBreadcrumbs() {
     segments[0] === "projects" &&
     (segments[2] === "tasks" ||
       segments[2] === "members" ||
-      segments[2] === "invitations");
+      segments[2] === "invitations" ||
+      segments[2] === "insights");
   const isTaskDetail =
     segments.length === 4 &&
     segments[0] === "projects" &&
@@ -37,7 +40,9 @@ export function DashboardBreadcrumbs() {
         ? "Tasks"
         : segments[2] === "members"
           ? "Members"
-          : "Invitations"
+          : segments[2] === "insights"
+            ? "Insights"
+            : "Invitations"
       : isProjectDetail
         ? "Project Details"
         : (SEGMENT_LABELS[currentSegment] ??

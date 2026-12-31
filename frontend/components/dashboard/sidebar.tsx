@@ -4,11 +4,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "motion/react";
 import {
+  RiCalendarLine,
   RiDashboardLine,
   RiFolder3Line,
   RiSettings3Line,
   RiTaskLine,
-  RiTeamLine,
 } from "@remixicon/react";
 import { CollabrixLogo } from "@/components/landing/collabrix-logo";
 import {
@@ -22,7 +22,7 @@ export const DASHBOARD_NAV_ITEMS = [
   { label: "Overview", href: "/dashboard", icon: RiDashboardLine },
   { label: "My Projects", href: "/projects", icon: RiFolder3Line },
   { label: "My Tasks", href: "/my-tasks", icon: RiTaskLine },
-  { label: "Team Members", href: "/dashboard#team", icon: RiTeamLine },
+  { label: "Calendar", href: "/calendar", icon: RiCalendarLine },
   { label: "Settings", href: "/settings", icon: RiSettings3Line },
 ] as const;
 
@@ -69,6 +69,7 @@ export function DashboardSidebar({ collapsed }: DashboardSidebarProps) {
             (item.href === "/dashboard" && pathname === "/dashboard") ||
             (item.href === "/projects" && pathname.startsWith("/projects")) ||
             (item.href === "/my-tasks" && pathname.startsWith("/my-tasks")) ||
+            (item.href === "/calendar" && pathname.startsWith("/calendar")) ||
             (item.href === "/settings" && pathname.startsWith("/settings"));
 
           return (

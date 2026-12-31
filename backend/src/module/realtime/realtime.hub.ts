@@ -15,8 +15,22 @@ export interface RealtimeClient {
 
 class RealtimeHub {
   private clientsByUser = new Map<string, Set<RealtimeClient>>();
+  private shuttingDown = false;
+
+  isShuttingDown(): boolean {
+    return this.shuttingDown;
+  }
 
   register(client: RealtimeClient): () => void {
+    if (this.shuttingDown) {
+      try {
+        client.close();
+      } catch {
+        // Ignore already closed stream
+      }
+      return () => {};
+    }
+
     let userClients = this.clientsByUser.get(client.userId);
     if (!userClients) {
       userClients = new Set();
@@ -53,6 +67,25 @@ class RealtimeHub {
       }
     }
     this.clientsByUser.delete(userId);
+  }
+
+  beginShutdown(): void {
+    this.shuttingDown = true;
+    for (const userClients of Array.from(this.clientsByUser.values())) {
+      for (const client of Array.from(userClients)) {
+        try {
+          client.close();
+        } catch {
+          // Ignore already closed stream
+        }
+      }
+    }
+    this.clientsByUser.clear();
+  }
+
+  /** Resets shutdown state for tests only. */
+  resetShutdownForTest(): void {
+    this.shuttingDown = false;
   }
 
   async emitToUser<K extends RealtimeEventName>(

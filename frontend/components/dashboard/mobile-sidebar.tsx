@@ -76,7 +76,10 @@ export function MobileSidebar({ open, onClose }: MobileSidebarProps) {
               </Button>
             </div>
 
-            <nav aria-label="Mobile navigation" className="flex-1 space-y-1 p-3">
+            <nav
+              aria-label="Mobile navigation"
+              className="flex-1 space-y-1 overflow-y-auto overscroll-none p-3"
+            >
               {DASHBOARD_NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
                 const isActive =
@@ -84,7 +87,11 @@ export function MobileSidebar({ open, onClose }: MobileSidebarProps) {
                   (item.href === "/projects" &&
                     pathname.startsWith("/projects")) ||
                   (item.href === "/my-tasks" &&
-                    pathname.startsWith("/my-tasks"));
+                    pathname.startsWith("/my-tasks")) ||
+                  (item.href === "/calendar" &&
+                    pathname.startsWith("/calendar")) ||
+                  (item.href === "/settings" &&
+                    pathname.startsWith("/settings"));
 
                 return (
                   <Link

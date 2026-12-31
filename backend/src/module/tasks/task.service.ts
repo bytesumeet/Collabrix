@@ -43,6 +43,20 @@ function toUtcDateDay(value: Date | string): string {
     : value.toISOString().slice(0, 10);
 }
 
+function assertTaskDueDateNotInPast(
+  taskDueDate: Date | string | null | undefined,
+) {
+  if (!taskDueDate) return;
+  const taskDay = toUtcDateDay(taskDueDate);
+  const todayDay = toUtcDateDay(new Date());
+  if (taskDay < todayDay) {
+    throw new ApiError(
+      STATUS_CODES.BAD_REQUEST,
+      "Task due date cannot be in the past",
+    );
+  }
+}
+
 function assertTaskDueDateWithinProjectDeadline(
   taskDueDate: Date | string | null | undefined,
   projectDueDate: Date | string | null | undefined,
@@ -77,6 +91,7 @@ export async function createTaskService({
     throw new ApiError(STATUS_CODES.NOT_FOUND, "Project not found");
   }
 
+  assertTaskDueDateNotInPast(dueDate);
   assertTaskDueDateWithinProjectDeadline(dueDate, project.dueDate);
 
   const [requesterMembership] = await db
@@ -228,48 +243,48 @@ async function attachLatestSubmissionStatus<T extends { id: string }>(
 }
 
 export async function getProjectTasksService(projectId: string, requesterId: string) {
-  const [project] = await db
-    .select({ id: projectsTable.id })
-    .from(projectsTable)
-    .where(eq(projectsTable.id, projectId))
-    .limit(1);
+  const [[project], [requesterMembership], tasks] = await Promise.all([
+    db
+      .select({ id: projectsTable.id })
+      .from(projectsTable)
+      .where(eq(projectsTable.id, projectId))
+      .limit(1),
+    db
+      .select({ id: projectMembersTable.id })
+      .from(projectMembersTable)
+      .where(
+        and(
+          eq(projectMembersTable.projectId, projectId),
+          eq(projectMembersTable.userId, requesterId),
+        ),
+      )
+      .limit(1),
+    db
+      .select({
+        id: tasksTable.id,
+        projectId: tasksTable.projectId,
+        title: tasksTable.title,
+        description: tasksTable.description,
+        status: tasksTable.status,
+        priority: tasksTable.priority,
+        assignedTo: tasksTable.assignedTo,
+        createdBy: tasksTable.createdBy,
+        dueDate: tasksTable.dueDate,
+        createdAt: tasksTable.createdAt,
+        updatedAt: tasksTable.updatedAt,
+      })
+      .from(tasksTable)
+      .where(eq(tasksTable.projectId, projectId))
+      .orderBy(desc(tasksTable.createdAt)),
+  ]);
 
   if (!project) {
     throw new ApiError(STATUS_CODES.NOT_FOUND, "Project not found");
   }
 
-  const [requesterMembership] = await db
-    .select({ id: projectMembersTable.id })
-    .from(projectMembersTable)
-    .where(
-      and(
-        eq(projectMembersTable.projectId, projectId),
-        eq(projectMembersTable.userId, requesterId),
-      ),
-    )
-    .limit(1);
-
   if (!requesterMembership) {
     throw new ApiError(STATUS_CODES.FORBIDDEN, "You are not a member of this project");
   }
-
-  const tasks = await db
-    .select({
-      id: tasksTable.id,
-      projectId: tasksTable.projectId,
-      title: tasksTable.title,
-      description: tasksTable.description,
-      status: tasksTable.status,
-      priority: tasksTable.priority,
-      assignedTo: tasksTable.assignedTo,
-      createdBy: tasksTable.createdBy,
-      dueDate: tasksTable.dueDate,
-      createdAt: tasksTable.createdAt,
-      updatedAt: tasksTable.updatedAt,
-    })
-    .from(tasksTable)
-    .where(eq(tasksTable.projectId, projectId))
-    .orderBy(desc(tasksTable.createdAt));
 
   return attachLatestSubmissionStatus(tasks);
 }
@@ -429,6 +444,12 @@ export async function updateTaskService({
   }
 
   if (dueDate !== undefined && dueDate !== null) {
+    const existingDueDay = task.dueDate ? toUtcDateDay(task.dueDate) : null;
+    const nextDueDay = toUtcDateDay(dueDate);
+    if (nextDueDay !== existingDueDay) {
+      assertTaskDueDateNotInPast(dueDate);
+    }
+
     const [project] = await db
       .select({ dueDate: projectsTable.dueDate })
       .from(projectsTable)

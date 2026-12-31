@@ -8,7 +8,9 @@ import { db } from "../../db";
 import { notificationsTable } from "../../db/schema/notification.schema";
 import { projectMembersTable } from "../../db/schema/projectMember.schema";
 import { projectsTable } from "../../db/schema/project.schema";
+import { tasksTable } from "../../db/schema/task.schema";
 import { usersTable } from "../../db/schema/user.schema";
+import { realtimeHub } from "../realtime/realtime.hub";
 
 interface TestUser {
   id: string;
@@ -335,5 +337,78 @@ describe("Project Members management API", () => {
     expect(notification).toBeDefined();
     expect(notification.projectId).toBeNull();
     expect(notification.message).toContain(projectTitle);
+  });
+
+  it("preserves assigned tasks when changing a member's role and notifies removed member over SSE", async () => {
+    const [assignedTask] = await db
+      .insert(tasksTable)
+      .values({
+        projectId,
+        title: `Role Change Preservation ${suffix}`,
+        assignedTo: member.id,
+        createdBy: owner.id,
+      })
+      .returning({ id: tasksTable.id });
+
+    const roleRes = await app.request(
+      `/api/v1/projects/${projectId}/members/${member.id}/role`,
+      {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Cookie: owner.cookie,
+        },
+        body: JSON.stringify({ role: PROJECT_ROLE.ADMIN }),
+      },
+    );
+    expect(roleRes.status).toBe(200);
+
+    const [taskAfterRoleChange] = await db
+      .select({ assignedTo: tasksTable.assignedTo })
+      .from(tasksTable)
+      .where(eq(tasksTable.id, assignedTask.id));
+    expect(taskAfterRoleChange.assignedTo).toBe(member.id);
+
+    // Demote back to member so admin/owner can remove and verify SSE event delivery
+    await app.request(
+      `/api/v1/projects/${projectId}/members/${member.id}/role`,
+      {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Cookie: owner.cookie,
+        },
+        body: JSON.stringify({ role: PROJECT_ROLE.MEMBER }),
+      },
+    );
+
+    const memberEvents: string[] = [];
+    const unreg = realtimeHub.register({
+      id: `pm-test-${suffix}`,
+      userId: member.id,
+      send: (event) => {
+        memberEvents.push(event);
+      },
+      close: () => {},
+    });
+
+    try {
+      const removeRes = await app.request(
+        `/api/v1/projects/${projectId}/members/${member.id}`,
+        { method: "DELETE", headers: { Cookie: owner.cookie } },
+      );
+      expect(removeRes.status).toBe(200);
+
+      const deadline = Date.now() + 2000;
+      while (
+        Date.now() < deadline &&
+        !memberEvents.includes("membership:changed")
+      ) {
+        await new Promise((r) => setTimeout(r, 30));
+      }
+      expect(memberEvents).toContain("membership:changed");
+    } finally {
+      unreg();
+    }
   });
 });

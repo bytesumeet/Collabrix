@@ -35,26 +35,41 @@ export async function updateProjectMemberRoleService(
     );
   }
 
-  const [project] = await db
-    .select({ id: projectsTable.id, title: projectsTable.title })
-    .from(projectsTable)
-    .where(eq(projectsTable.id, projectId))
-    .limit(1);
+  const [[project], [requesterMembership], [targetMembership]] =
+    await Promise.all([
+      db
+        .select({ id: projectsTable.id, title: projectsTable.title })
+        .from(projectsTable)
+        .where(eq(projectsTable.id, projectId))
+        .limit(1),
+      db
+        .select({ role: projectMembersTable.role })
+        .from(projectMembersTable)
+        .where(
+          and(
+            eq(projectMembersTable.projectId, projectId),
+            eq(projectMembersTable.userId, requesterId),
+          ),
+        )
+        .limit(1),
+      db
+        .select({
+          id: projectMembersTable.id,
+          role: projectMembersTable.role,
+        })
+        .from(projectMembersTable)
+        .where(
+          and(
+            eq(projectMembersTable.projectId, projectId),
+            eq(projectMembersTable.userId, targetUserId),
+          ),
+        )
+        .limit(1),
+    ]);
 
   if (!project) {
     throw new ApiError(STATUS_CODES.NOT_FOUND, "Project not found");
   }
-
-  const [requesterMembership] = await db
-    .select({ role: projectMembersTable.role })
-    .from(projectMembersTable)
-    .where(
-      and(
-        eq(projectMembersTable.projectId, projectId),
-        eq(projectMembersTable.userId, requesterId),
-      ),
-    )
-    .limit(1);
 
   if (!requesterMembership) {
     throw new ApiError(STATUS_CODES.FORBIDDEN, "You are not a member of this project");
@@ -73,20 +88,6 @@ export async function updateProjectMemberRoleService(
       "Project owner cannot change their own role",
     );
   }
-
-  const [targetMembership] = await db
-    .select({
-      id: projectMembersTable.id,
-      role: projectMembersTable.role,
-    })
-    .from(projectMembersTable)
-    .where(
-      and(
-        eq(projectMembersTable.projectId, projectId),
-        eq(projectMembersTable.userId, targetUserId),
-      ),
-    )
-    .limit(1);
 
   if (!targetMembership) {
     throw new ApiError(STATUS_CODES.NOT_FOUND, "Project member not found");
@@ -134,16 +135,6 @@ export async function updateProjectMemberRoleService(
         );
       }
 
-      await tx
-        .update(tasksTable)
-        .set({ assignedTo: null })
-        .where(
-          and(
-            eq(tasksTable.projectId, projectId),
-            eq(tasksTable.assignedTo, targetUserId),
-          ),
-        );
-
       await touchProjectActivity(tx, projectId);
 
       const notification = await createNotification(tx, {
@@ -163,6 +154,10 @@ export async function updateProjectMemberRoleService(
     projectId,
     userId: targetUserId,
   });
+  void realtimeHub.emitToUser(targetUserId, "membership:changed", {
+    projectId,
+    userId: targetUserId,
+  });
   if (createdNotification) {
     void emitNotificationsCreated([createdNotification]);
   }
@@ -175,26 +170,41 @@ export async function removeProjectMemberService(
   requesterId: string,
   targetUserId: string,
 ) {
-  const [project] = await db
-    .select({ id: projectsTable.id, title: projectsTable.title })
-    .from(projectsTable)
-    .where(eq(projectsTable.id, projectId))
-    .limit(1);
+  const [[project], [requesterMembership], [targetMembership]] =
+    await Promise.all([
+      db
+        .select({ id: projectsTable.id, title: projectsTable.title })
+        .from(projectsTable)
+        .where(eq(projectsTable.id, projectId))
+        .limit(1),
+      db
+        .select({ role: projectMembersTable.role })
+        .from(projectMembersTable)
+        .where(
+          and(
+            eq(projectMembersTable.projectId, projectId),
+            eq(projectMembersTable.userId, requesterId),
+          ),
+        )
+        .limit(1),
+      db
+        .select({
+          id: projectMembersTable.id,
+          role: projectMembersTable.role,
+        })
+        .from(projectMembersTable)
+        .where(
+          and(
+            eq(projectMembersTable.projectId, projectId),
+            eq(projectMembersTable.userId, targetUserId),
+          ),
+        )
+        .limit(1),
+    ]);
 
   if (!project) {
     throw new ApiError(STATUS_CODES.NOT_FOUND, "Project not found");
   }
-
-  const [requesterMembership] = await db
-    .select({ role: projectMembersTable.role })
-    .from(projectMembersTable)
-    .where(
-      and(
-        eq(projectMembersTable.projectId, projectId),
-        eq(projectMembersTable.userId, requesterId),
-      ),
-    )
-    .limit(1);
 
   if (!requesterMembership) {
     throw new ApiError(STATUS_CODES.FORBIDDEN, "You are not a member of this project");
@@ -216,20 +226,6 @@ export async function removeProjectMemberService(
       "You cannot remove yourself from the project",
     );
   }
-
-  const [targetMembership] = await db
-    .select({
-      id: projectMembersTable.id,
-      role: projectMembersTable.role,
-    })
-    .from(projectMembersTable)
-    .where(
-      and(
-        eq(projectMembersTable.projectId, projectId),
-        eq(projectMembersTable.userId, targetUserId),
-      ),
-    )
-    .limit(1);
 
   if (!targetMembership) {
     throw new ApiError(STATUS_CODES.NOT_FOUND, "Project member not found");
@@ -309,6 +305,10 @@ export async function removeProjectMemberService(
     projectId,
     userId: targetUserId,
   });
+  void realtimeHub.emitToUser(targetUserId, "membership:changed", {
+    projectId,
+    userId: targetUserId,
+  });
   if (createdNotification) {
     void emitNotificationsCreated([createdNotification]);
   }
@@ -320,26 +320,27 @@ export async function getProjectMembersService(
   projectId: string,
   requesterId: string,
 ) {
-  const [project] = await db
-    .select({ id: projectsTable.id, title: projectsTable.title })
-    .from(projectsTable)
-    .where(eq(projectsTable.id, projectId))
-    .limit(1);
+  const [[project], [requesterMembership]] = await Promise.all([
+    db
+      .select({ id: projectsTable.id, title: projectsTable.title })
+      .from(projectsTable)
+      .where(eq(projectsTable.id, projectId))
+      .limit(1),
+    db
+      .select({ id: projectMembersTable.id })
+      .from(projectMembersTable)
+      .where(
+        and(
+          eq(projectMembersTable.projectId, projectId),
+          eq(projectMembersTable.userId, requesterId),
+        ),
+      )
+      .limit(1),
+  ]);
 
   if (!project) {
     throw new ApiError(STATUS_CODES.NOT_FOUND, "Project not found");
   }
-
-  const [requesterMembership] = await db
-    .select({ id: projectMembersTable.id })
-    .from(projectMembersTable)
-    .where(
-      and(
-        eq(projectMembersTable.projectId, projectId),
-        eq(projectMembersTable.userId, requesterId),
-      ),
-    )
-    .limit(1);
 
   if (!requesterMembership) {
     throw new ApiError(STATUS_CODES.FORBIDDEN, "You are not a member of this project");

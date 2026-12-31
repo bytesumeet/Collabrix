@@ -60,6 +60,7 @@ export async function getRecentProjectsService(userId: string) {
       title: projectsTable.title,
       description: projectsTable.description,
       status: projectsTable.status,
+      dueDate: projectsTable.dueDate,
       role: projectMembersTable.role,
       lastActivityAt: projectsTable.lastActivityAt,
       createdAt: projectsTable.createdAt,

@@ -21,10 +21,23 @@ export async function touchProjectActivity(
     .where(eq(projectsTable.id, projectId));
 }
 
+function assertProjectDueDateNotInPast(dueDate: string | null | undefined) {
+  if (!dueDate) return;
+  const dueDay = dueDate.slice(0, 10);
+  const todayDay = new Date().toISOString().slice(0, 10);
+  if (dueDay < todayDay) {
+    throw new ApiError(
+      STATUS_CODES.BAD_REQUEST,
+      "Project due date cannot be in the past",
+    );
+  }
+}
+
 export async function createProjectService(
   userId: string,
   { title, description, status, dueDate }: CreateProjectInput,
 ) {
+  assertProjectDueDateNotInPast(dueDate);
   const now = new Date();
   const project = await db.transaction(async (tx) => {
     const [created] = await tx
@@ -74,7 +87,7 @@ export async function updateProjectService(
 ) {
   const [[existingProject], [membership]] = await Promise.all([
     db
-      .select({ id: projectsTable.id })
+      .select({ id: projectsTable.id, dueDate: projectsTable.dueDate })
       .from(projectsTable)
       .where(eq(projectsTable.id, projectId))
       .limit(1),
@@ -117,7 +130,12 @@ export async function updateProjectService(
     updateData.description = payload.description;
   }
   if (payload.status !== undefined) updateData.status = payload.status;
-  if (payload.dueDate !== undefined) updateData.dueDate = payload.dueDate;
+  if (payload.dueDate !== undefined) {
+    if (payload.dueDate !== null && payload.dueDate !== existingProject.dueDate) {
+      assertProjectDueDateNotInPast(payload.dueDate);
+    }
+    updateData.dueDate = payload.dueDate;
+  }
 
   if (Object.keys(updateData).length === 0) {
     throw new ApiError(
@@ -275,7 +293,7 @@ export async function getProjectActivityService(
 ) {
   const [[project], [membership]] = await Promise.all([
     db
-      .select({ id: projectsTable.id })
+      .select({ id: projectsTable.id, dueDate: projectsTable.dueDate })
       .from(projectsTable)
       .where(eq(projectsTable.id, projectId))
       .limit(1),

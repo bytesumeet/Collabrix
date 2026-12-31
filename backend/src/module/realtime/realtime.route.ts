@@ -12,6 +12,18 @@ export const realtimeRouter = new Hono<AppEnv>();
 realtimeRouter.use("*", authMiddleware);
 
 realtimeRouter.get("/", (c) => {
+  if (realtimeHub.isShuttingDown()) {
+    return c.json(
+      {
+        statusCode: 503,
+        message: "Server is shutting down",
+        data: null,
+        success: false,
+      },
+      503,
+    );
+  }
+
   const user = c.get("user");
 
   return streamSSE(c, async (stream) => {

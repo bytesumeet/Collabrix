@@ -197,22 +197,31 @@ export async function updateTaskCommentService({
   requesterId: string;
   content: string;
 }) {
-  await assertProjectTaskMember(projectId, taskId, requesterId);
-
-  const [existing] = await db
-    .select({
-      id: taskCommentsTable.id,
-      authorId: taskCommentsTable.authorId,
-    })
-    .from(taskCommentsTable)
-    .where(
-      and(
-        eq(taskCommentsTable.id, commentId),
-        eq(taskCommentsTable.taskId, taskId),
-        eq(taskCommentsTable.projectId, projectId),
-      ),
-    )
-    .limit(1);
+  const [, [existing], [author]] = await Promise.all([
+    assertProjectTaskMember(projectId, taskId, requesterId),
+    db
+      .select({
+        id: taskCommentsTable.id,
+        authorId: taskCommentsTable.authorId,
+      })
+      .from(taskCommentsTable)
+      .where(
+        and(
+          eq(taskCommentsTable.id, commentId),
+          eq(taskCommentsTable.taskId, taskId),
+          eq(taskCommentsTable.projectId, projectId),
+        ),
+      )
+      .limit(1),
+    db
+      .select({
+        id: usersTable.id,
+        username: usersTable.username,
+      })
+      .from(usersTable)
+      .where(eq(usersTable.id, requesterId))
+      .limit(1),
+  ]);
 
   if (!existing) {
     throw new ApiError(STATUS_CODES.NOT_FOUND, "Comment not found");
@@ -260,15 +269,6 @@ export async function updateTaskCommentService({
     taskId,
     commentId: updated.id,
   });
-
-  const [author] = await db
-    .select({
-      id: usersTable.id,
-      username: usersTable.username,
-    })
-    .from(usersTable)
-    .where(eq(usersTable.id, updated.authorId))
-    .limit(1);
 
   return {
     id: updated.id,
