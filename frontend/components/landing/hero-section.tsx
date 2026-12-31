@@ -68,7 +68,7 @@ export function HeroSection() {
   const heroRef = React.useRef<HTMLElement>(null);
   const isHeroInView = useInView(heroRef, { amount: 0.15 });
   const shouldReduceMotion = useReducedMotion();
-  const { data: currentUser } = useCurrentUser();
+  const { data: currentUser, isPending: isAuthLoading } = useCurrentUser();
 
   const { scrollYProgress } = useScroll({
     target: heroRef,
@@ -136,24 +136,32 @@ export function HeroSection() {
               variants={fadeUpVariants}
               className="mt-8 flex flex-wrap items-center gap-3"
             >
-              <motion.a
-                href={currentUser ? "/dashboard" : "/sign-up"}
-                whileHover={{ y: -1.5 }}
-                whileTap={{ scale: 0.97 }}
-                transition={SPRING_SNAPPY}
-                className={cn(
-                  buttonVariants({ variant: "default", size: "lg" }),
-                  "group h-10 gap-2 px-5 text-sm font-medium shadow-xs"
-                )}
-              >
-                <span>
-                  {currentUser ? "Go to Dashboard" : "Get Started"}
-                </span>
-                <RiArrowRightLine
-                  className="size-4 transition-transform duration-200 group-hover:translate-x-0.5"
-                  aria-hidden="true"
+              {isAuthLoading ? (
+                <span
+                  role="status"
+                  aria-label="Checking session"
+                  className="h-10 w-36 animate-pulse rounded-lg bg-muted/70"
                 />
-              </motion.a>
+              ) : (
+                <motion.a
+                  href={currentUser ? "/dashboard" : "/sign-up"}
+                  whileHover={{ y: -1.5 }}
+                  whileTap={{ scale: 0.97 }}
+                  transition={SPRING_SNAPPY}
+                  className={cn(
+                    buttonVariants({ variant: "default", size: "lg" }),
+                    "group h-10 gap-2 px-5 text-sm font-medium shadow-xs"
+                  )}
+                >
+                  <span>
+                    {currentUser ? "Go to Dashboard" : "Get Started"}
+                  </span>
+                  <RiArrowRightLine
+                    className="size-4 transition-transform duration-200 group-hover:translate-x-0.5"
+                    aria-hidden="true"
+                  />
+                </motion.a>
+              )}
               <motion.a
                 href="#features"
                 whileHover={{ y: -1.5 }}

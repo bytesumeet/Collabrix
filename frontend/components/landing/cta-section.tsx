@@ -12,7 +12,7 @@ import { useCurrentUser } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
 
 export function CtaSection() {
-  const { data: currentUser } = useCurrentUser();
+  const { data: currentUser, isPending: isAuthLoading } = useCurrentUser();
   return (
     <section
       id="cta"
@@ -40,24 +40,32 @@ export function CtaSection() {
               with Collabrix.
             </p>
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-              <motion.a
-                href={currentUser ? "/dashboard" : "/sign-up"}
-                whileHover={{ y: -1.5 }}
-                whileTap={{ scale: 0.97 }}
-                transition={SPRING_SNAPPY}
-                className={cn(
-                  buttonVariants({ variant: "default", size: "lg" }),
-                  "group h-10 gap-2 px-6 text-sm font-medium shadow-xs"
-                )}
-              >
-                <span>
-                  {currentUser ? "Go to Dashboard" : "Get Started Free"}
-                </span>
-                <RiArrowRightLine
-                  className="size-4 transition-transform duration-200 group-hover:translate-x-0.5"
-                  aria-hidden="true"
+              {isAuthLoading ? (
+                <span
+                  role="status"
+                  aria-label="Checking session"
+                  className="h-10 w-44 animate-pulse rounded-lg bg-muted/70"
                 />
-              </motion.a>
+              ) : (
+                <motion.a
+                  href={currentUser ? "/dashboard" : "/sign-up"}
+                  whileHover={{ y: -1.5 }}
+                  whileTap={{ scale: 0.97 }}
+                  transition={SPRING_SNAPPY}
+                  className={cn(
+                    buttonVariants({ variant: "default", size: "lg" }),
+                    "group h-10 gap-2 px-6 text-sm font-medium shadow-xs"
+                  )}
+                >
+                  <span>
+                    {currentUser ? "Go to Dashboard" : "Get Started Free"}
+                  </span>
+                  <RiArrowRightLine
+                    className="size-4 transition-transform duration-200 group-hover:translate-x-0.5"
+                    aria-hidden="true"
+                  />
+                </motion.a>
+              )}
             </div>
           </div>
         </motion.div>

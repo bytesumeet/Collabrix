@@ -24,6 +24,8 @@ export default function SignUpPage() {
   const resendMutation = useResendVerificationEmail();
   const [serverError, setServerError] = React.useState<string | null>(null);
   const [createdEmail, setCreatedEmail] = React.useState<string | null>(null);
+  const [verificationEmailSent, setVerificationEmailSent] =
+    React.useState<boolean>(true);
 
   const {
     register,
@@ -44,6 +46,7 @@ export default function SignUpPage() {
 
     try {
       const response = await signUpMutation.mutateAsync(values);
+      setVerificationEmailSent(response.data.emailSent !== false);
       setCreatedEmail(response.data.email);
     } catch (error) {
       if (error instanceof ApiClientError) {
@@ -79,19 +82,43 @@ export default function SignUpPage() {
         }
       >
         <div className="space-y-5">
-          <div className="flex items-start gap-3 rounded-xl border border-primary/25 bg-primary/10 p-4">
-            <RiMailCheckLine
-              className="mt-0.5 size-5 shrink-0 text-primary"
-              aria-hidden="true"
-            />
+          <div
+            className={cn(
+              "flex items-start gap-3 rounded-xl border p-4",
+              verificationEmailSent
+                ? "border-primary/25 bg-primary/10"
+                : "border-amber-500/30 bg-amber-500/10"
+            )}
+          >
+            {verificationEmailSent ? (
+              <RiMailCheckLine
+                className="mt-0.5 size-5 shrink-0 text-primary"
+                aria-hidden="true"
+              />
+            ) : (
+              <RiAlertLine
+                className="mt-0.5 size-5 shrink-0 text-amber-600 dark:text-amber-400"
+                aria-hidden="true"
+              />
+            )}
             <div className="space-y-1 text-sm">
               <p className="font-medium text-foreground">
-                Verification link sent to{" "}
-                <span className="font-mono text-xs">{createdEmail}</span>
+                {verificationEmailSent ? (
+                  <>
+                    Verification email requested for{" "}
+                    <span className="font-mono text-xs">{createdEmail}</span>
+                  </>
+                ) : (
+                  <>
+                    Account created, but verification email could not be sent to{" "}
+                    <span className="font-mono text-xs">{createdEmail}</span>
+                  </>
+                )}
               </p>
               <p className="text-xs leading-relaxed text-muted-foreground">
-                Please open the verification link in your inbox before signing
-                in. Links expire after 15 minutes.
+                {verificationEmailSent
+                  ? "Please open the verification link in your inbox before signing in. Links expire after 15 minutes."
+                  : "Your account is saved. Use the button below to resend your verification link."}
               </p>
             </div>
           </div>

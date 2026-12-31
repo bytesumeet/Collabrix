@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { motion } from "motion/react";
@@ -10,6 +11,7 @@ import {
   RiCheckboxCircleLine,
   RiLoader4Line,
   RiLockPasswordLine,
+  RiLogoutBoxRLine,
   RiMailCheckLine,
   RiRefreshLine,
   RiShieldCheckLine,
@@ -20,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import {
   useChangePassword,
   useCurrentUser,
+  useSignOut,
   useUpdateProfile,
 } from "@/hooks/use-auth";
 import { ApiClientError } from "@/lib/api-client";
@@ -43,9 +46,13 @@ function formatMemberSince(value?: string): string {
 }
 
 export function ProfileSettingsView() {
+  const router = useRouter();
   const userQuery = useCurrentUser();
   const updateProfileMutation = useUpdateProfile();
   const changePasswordMutation = useChangePassword();
+  const signOutMutation = useSignOut();
+
+  const [logoutError, setLogoutError] = React.useState<string | null>(null);
 
   const [profileNotice, setProfileNotice] = React.useState<{
     tone: "success" | "error";
@@ -489,6 +496,56 @@ export function ProfileSettingsView() {
           </form>
         </motion.section>
       </div>
+
+      {/* Session / Log Out */}
+      <motion.section
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3, delay: 0.14, ease: EASE_OUT_EXPO }}
+        aria-label="Session"
+        className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-6 shadow-2xs sm:flex-row sm:items-center sm:justify-between"
+      >
+        <div className="space-y-1">
+          <h2 className="font-heading text-base font-semibold text-card-foreground">
+            Session
+          </h2>
+          <p className="text-xs text-muted-foreground">
+            Sign out of your account on this device.
+          </p>
+          {logoutError && (
+            <p role="alert" className="text-xs text-destructive">
+              {logoutError}
+            </p>
+          )}
+        </div>
+
+        <Button
+          type="button"
+          variant="outline"
+          disabled={signOutMutation.isPending}
+          onClick={async () => {
+            setLogoutError(null);
+            try {
+              await signOutMutation.mutateAsync();
+              router.replace("/sign-in");
+            } catch (error) {
+              setLogoutError(
+                error instanceof ApiClientError
+                  ? error.message
+                  : "Unable to sign out right now. Please try again."
+              );
+            }
+          }}
+          className="gap-2 border-destructive/30 text-xs font-medium text-destructive hover:bg-destructive/10 hover:text-destructive"
+        >
+          {signOutMutation.isPending ? (
+            <RiLoader4Line className="size-4 animate-spin" aria-hidden="true" />
+          ) : (
+            <RiLogoutBoxRLine className="size-4" aria-hidden="true" />
+          )}
+          <span>{signOutMutation.isPending ? "Signing out..." : "Logout"}</span>
+        </Button>
+      </motion.section>
     </div>
   );
 }

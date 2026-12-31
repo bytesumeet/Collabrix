@@ -9,12 +9,15 @@ import {
   useScroll,
 } from "motion/react";
 import {
+  RiAlertLine,
   RiCloseLine,
   RiDashboardLine,
+  RiLoader4Line,
   RiLogoutBoxRLine,
   RiMenuLine,
 } from "@remixicon/react";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { UserProfileMenu } from "@/components/dashboard/user-menu";
 import { CollabrixLogo } from "@/components/landing/collabrix-logo";
 import {
   EASE_OUT_EXPO,
@@ -22,6 +25,7 @@ import {
 } from "@/components/landing/motion-primitives";
 import { ThemeToggle } from "@/components/landing/theme-toggle";
 import { useCurrentUser, useSignOut } from "@/hooks/use-auth";
+import { ApiClientError } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 
 const NAV_LINKS = [
@@ -33,9 +37,26 @@ const NAV_LINKS = [
 export function Navbar() {
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [scrolled, setScrolled] = React.useState(false);
+  const [signOutError, setSignOutError] = React.useState<string | null>(null);
   const { scrollY } = useScroll();
-  const { data: currentUser } = useCurrentUser();
+  const { data: currentUser, isPending: isAuthLoading } = useCurrentUser();
   const signOutMutation = useSignOut();
+
+  const handleSignOut = async (closeMobileAfter = false) => {
+    setSignOutError(null);
+    try {
+      await signOutMutation.mutateAsync();
+      if (closeMobileAfter) {
+        setMobileOpen(false);
+      }
+    } catch (error) {
+      setSignOutError(
+        error instanceof ApiClientError
+          ? error.message
+          : "Unable to sign out right now. Please try again."
+      );
+    }
+  };
 
   useMotionValueEvent(scrollY, "change", (latest) => {
     const isScrolled = latest > 16;
@@ -91,36 +112,20 @@ export function Navbar() {
 
         <div className="hidden items-center gap-2 md:flex">
           <ThemeToggle />
-          {currentUser ? (
-            <>
-              <Link
-                href="/dashboard"
-                className="rounded-lg border border-border bg-muted/60 px-2.5 py-1.5 font-mono text-xs font-medium text-foreground transition-colors hover:bg-muted"
-              >
-                @{currentUser.username}
-              </Link>
-              <Link
-                href="/dashboard"
-                className={cn(
-                  buttonVariants({ variant: "default", size: "default" }),
-                  "gap-1.5"
-                )}
-              >
-                <RiDashboardLine className="size-4" aria-hidden="true" />
-                <span>Dashboard</span>
-              </Link>
-              <Button
-                type="button"
-                variant="ghost"
-                size="default"
-                disabled={signOutMutation.isPending}
-                onClick={() => signOutMutation.mutate()}
-                className="gap-1.5"
-              >
-                <RiLogoutBoxRLine className="size-4" aria-hidden="true" />
-                <span>Sign Out</span>
-              </Button>
-            </>
+          {isAuthLoading ? (
+            <div
+              role="status"
+              aria-label="Checking session"
+              className="flex items-center"
+            >
+              <span className="h-9 w-24 animate-pulse rounded-lg border border-border/60 bg-muted/60" />
+            </div>
+          ) : currentUser ? (
+            <UserProfileMenu
+              user={currentUser}
+              redirectOnLogout={false}
+              onSignOutError={setSignOutError}
+            />
           ) : (
             <>
               <Link
@@ -129,7 +134,7 @@ export function Navbar() {
                   buttonVariants({ variant: "ghost", size: "default" })
                 )}
               >
-                Login
+                Log In
               </Link>
               <Link
                 href="/sign-up"
@@ -201,11 +206,24 @@ export function Navbar() {
                 </a>
               ))}
               <div className="mt-3 flex flex-col gap-2 border-t border-border/60 pt-3">
-                {currentUser ? (
+                {isAuthLoading ? (
+                  <div
+                    role="status"
+                    aria-label="Checking session"
+                    className="flex flex-col gap-2"
+                  >
+                    <span className="h-10 w-full animate-pulse rounded-lg bg-muted/60" />
+                    <span className="h-10 w-full animate-pulse rounded-lg bg-muted/60" />
+                  </div>
+                ) : currentUser ? (
                   <>
-                    <div className="px-3 py-1.5 font-mono text-xs font-medium text-muted-foreground">
-                      Signed in as @{currentUser.username}
-                    </div>
+                    <Link
+                      href="/dashboard"
+                      onClick={() => setMobileOpen(false)}
+                      className="rounded-lg border border-border bg-muted/60 px-3 py-2 text-center font-mono text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      Go to @{currentUser.username}
+                    </Link>
                     <Link
                       href="/dashboard"
                       onClick={() => setMobileOpen(false)}
@@ -215,21 +233,32 @@ export function Navbar() {
                       )}
                     >
                       <RiDashboardLine className="size-4" aria-hidden="true" />
-                      <span>Go to Dashboard</span>
+                      <span>Dashboard</span>
                     </Link>
                     <Button
                       type="button"
                       variant="outline"
                       size="lg"
                       disabled={signOutMutation.isPending}
-                      onClick={() => {
-                        signOutMutation.mutate();
-                        setMobileOpen(false);
-                      }}
+                      onClick={() => void handleSignOut(true)}
                       className="w-full justify-center gap-1.5"
                     >
-                      <RiLogoutBoxRLine className="size-4" aria-hidden="true" />
-                      <span>Sign Out</span>
+                      {signOutMutation.isPending ? (
+                        <RiLoader4Line
+                          className="size-4 animate-spin"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <RiLogoutBoxRLine
+                          className="size-4"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span>
+                        {signOutMutation.isPending
+                          ? "Signing Out..."
+                          : "Sign Out"}
+                      </span>
                     </Button>
                   </>
                 ) : (
@@ -242,7 +271,7 @@ export function Navbar() {
                         "w-full justify-center"
                       )}
                     >
-                      Login
+                      Log In
                     </Link>
                     <Link
                       href="/sign-up"
@@ -258,6 +287,34 @@ export function Navbar() {
                 )}
               </div>
             </nav>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {signOutError && (
+          <motion.div
+            role="alert"
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.16, ease: EASE_OUT_EXPO }}
+            className="border-t border-destructive/25 bg-destructive/10 px-4 py-2 text-xs text-destructive"
+          >
+            <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 sm:px-6 lg:px-8">
+              <span className="inline-flex items-center gap-2">
+                <RiAlertLine className="size-4 shrink-0" aria-hidden="true" />
+                <span>{signOutError}</span>
+              </span>
+              <button
+                type="button"
+                aria-label="Dismiss sign out error"
+                onClick={() => setSignOutError(null)}
+                className="rounded p-0.5 hover:bg-destructive/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <RiCloseLine className="size-3.5" aria-hidden="true" />
+              </button>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
