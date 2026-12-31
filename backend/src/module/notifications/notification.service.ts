@@ -244,3 +244,16 @@ export async function deleteNotificationService(
 
   return { id: notificationId };
 }
+
+export async function clearAllNotificationsService(userId: string) {
+  const deleted = await db
+    .delete(notificationsTable)
+    .where(eq(notificationsTable.recipientId, userId))
+    .returning({ id: notificationsTable.id });
+
+  void realtimeHub.emitToUser(userId, "notification:cleared", {
+    deletedCount: deleted.length,
+  });
+
+  return { deletedCount: deleted.length };
+}

@@ -29,4 +29,9 @@ export const notificationService = {
     apiRequest<{ id: string }>(`/api/v1/notifications/${notificationId}`, {
       method: "DELETE",
     }),
+
+  clearAllNotifications: () =>
+    apiRequest<{ deletedCount: number }>("/api/v1/notifications", {
+      method: "DELETE",
+    }),
 };

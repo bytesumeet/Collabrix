@@ -3,8 +3,9 @@ import { inArray } from "drizzle-orm";
 import { sign } from "hono/jwt";
 import app from "../../app";
 import { JWT_ACCESS_TOKEN_SECRET } from "../../config/env";
-import { PROJECT_ROLE } from "../../constants";
+import { NOTIFICATION_TYPE, PROJECT_ROLE } from "../../constants";
 import { db } from "../../db";
+import { notificationsTable } from "../../db/schema/notification.schema";
 import { projectMembersTable } from "../../db/schema/projectMember.schema";
 import { projectsTable } from "../../db/schema/project.schema";
 import { usersTable } from "../../db/schema/user.schema";
@@ -53,6 +54,7 @@ async function createVerifiedUser(label: string): Promise<TestUser> {
     {
       sub: user.id,
       email: user.email,
+      tokenVersion: 0,
       exp: Math.floor(Date.now() / 1000) + 3600,
     },
     JWT_ACCESS_TOKEN_SECRET,
@@ -281,5 +283,69 @@ describe("Notifications API & Event Triggers", () => {
       headers: { Cookie: memberB.cookie },
     });
     expect(deleteRes.status).toBe(200);
+  });
+
+  it("clears all notifications for the authenticated user without affecting other users", async () => {
+    const unauthClear = await app.request("/api/v1/notifications", {
+      method: "DELETE",
+    });
+    expect(unauthClear.status).toBe(401);
+
+    // Seed notifications for memberA and memberB
+    await db.insert(notificationsTable).values([
+      {
+        recipientId: memberA.id,
+        actorId: owner.id,
+        type: NOTIFICATION_TYPE.TASK_ASSIGNED,
+        title: "Task 1",
+        message: "Assigned 1",
+      },
+      {
+        recipientId: memberA.id,
+        actorId: owner.id,
+        type: NOTIFICATION_TYPE.TASK_ASSIGNED,
+        title: "Task 2",
+        message: "Assigned 2",
+      },
+      {
+        recipientId: memberB.id,
+        actorId: owner.id,
+        type: NOTIFICATION_TYPE.TASK_ASSIGNED,
+        title: "Keep B",
+        message: "Should remain",
+      },
+    ]);
+
+    const clearRes = await app.request("/api/v1/notifications", {
+      method: "DELETE",
+      headers: { Cookie: memberA.cookie },
+    });
+    expect(clearRes.status).toBe(200);
+    const clearBody = (await clearRes.json()) as {
+      data: { deletedCount: number };
+    };
+    expect(clearBody.data.deletedCount).toBeGreaterThanOrEqual(2);
+
+    const aListRes = await app.request("/api/v1/notifications", {
+      headers: { Cookie: memberA.cookie },
+    });
+    const aList = (await aListRes.json()) as { data: unknown[] };
+    expect(aList.data.length).toBe(0);
+
+    const aUnreadRes = await app.request(
+      "/api/v1/notifications/unread-count",
+      { headers: { Cookie: memberA.cookie } },
+    );
+    const aUnread = (await aUnreadRes.json()) as {
+      data: { unreadCount: number };
+    };
+    expect(aUnread.data.unreadCount).toBe(0);
+
+    // memberB notifications remain untouched
+    const bListRes = await app.request("/api/v1/notifications", {
+      headers: { Cookie: memberB.cookie },
+    });
+    const bList = (await bListRes.json()) as { data: unknown[] };
+    expect(bList.data.length).toBeGreaterThanOrEqual(1);
   });
 });

@@ -17,7 +17,6 @@ export function useNotifications(enabled = true) {
       return response.data;
     },
     enabled,
-    refetchOnWindowFocus: true,
   });
 }
 
@@ -29,8 +28,6 @@ export function useUnreadNotificationCount(enabled = true) {
       return response.data.unreadCount;
     },
     enabled,
-    refetchOnWindowFocus: true,
-    refetchInterval: 300_000,
   });
 }
 
@@ -73,6 +70,22 @@ export function useDeleteNotification() {
   return useMutation({
     mutationFn: (notificationId: string) =>
       notificationService.deleteNotification(notificationId),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_QUERY_KEY }),
+        queryClient.invalidateQueries({
+          queryKey: UNREAD_NOTIFICATIONS_COUNT_QUERY_KEY,
+        }),
+      ]);
+    },
+  });
+}
+
+export function useClearAllNotifications() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: () => notificationService.clearAllNotifications(),
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_QUERY_KEY }),

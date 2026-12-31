@@ -1,10 +1,13 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import {
+  RiAlarmWarningLine,
   RiAlertLine,
+  RiCalendarEventLine,
   RiChat3Line,
   RiCheckDoubleLine,
   RiCheckLine,
@@ -15,12 +18,16 @@ import {
   RiMailSendLine,
   RiNotification3Line,
   RiRefreshLine,
+  RiShieldUserLine,
   RiTaskLine,
+  RiTimeLine,
   RiUserAddLine,
+  RiUserUnfollowLine,
 } from "@remixicon/react";
 import { EASE_OUT_EXPO } from "@/components/landing/motion-primitives";
 import { Button } from "@/components/ui/button";
 import {
+  useClearAllNotifications,
   useDeleteNotification,
   useMarkAllNotificationsAsRead,
   useMarkNotificationAsRead,
@@ -31,7 +38,7 @@ import { ApiClientError } from "@/lib/api-client";
 import type { NotificationItem, NotificationType } from "@/types/dashboard";
 import { cn } from "@/lib/utils";
 
-function formatRelativeTime(value: string): string {
+export function formatRelativeTime(value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "—";
   const diffSeconds = Math.floor((Date.now() - date.getTime()) / 1000);
@@ -48,7 +55,7 @@ function formatRelativeTime(value: string): string {
   }).format(date);
 }
 
-function getNotificationIcon(type: NotificationType) {
+export function getNotificationIcon(type: NotificationType) {
   switch (type) {
     case "project_invitation_received":
       return {
@@ -59,6 +66,16 @@ function getNotificationIcon(type: NotificationType) {
       return {
         Icon: RiUserAddLine,
         className: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+      };
+    case "project_member_role_changed":
+      return {
+        Icon: RiShieldUserLine,
+        className: "bg-primary/10 text-primary",
+      };
+    case "project_member_removed":
+      return {
+        Icon: RiUserUnfollowLine,
+        className: "bg-destructive/10 text-destructive",
       };
     case "task_assigned":
     case "task_assignment_changed":
@@ -87,18 +104,46 @@ function getNotificationIcon(type: NotificationType) {
         Icon: RiErrorWarningLine,
         className: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
       };
+    case "task_due_tomorrow":
+      return {
+        Icon: RiCalendarEventLine,
+        className: "bg-primary/10 text-primary",
+      };
+    case "task_due_today":
+      return {
+        Icon: RiTimeLine,
+        className: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
+      };
+    case "task_overdue":
+      return {
+        Icon: RiAlarmWarningLine,
+        className: "bg-destructive/10 text-destructive",
+      };
   }
 }
 
-function getNotificationDestination(item: NotificationItem): string | null {
+export const DEADLINE_BADGE_LABELS: Partial<Record<NotificationType, string>> = {
+  task_due_tomorrow: "Due Tomorrow",
+  task_due_today: "Due Today",
+  task_overdue: "Overdue",
+};
+
+export function getNotificationDestination(item: NotificationItem): string | null {
   if (item.invitationId) {
     return `/invitations/${item.invitationId}`;
   }
   if (item.projectId && item.taskId) {
     return `/projects/${item.projectId}/tasks/${item.taskId}`;
   }
-  if (item.type === "project_member_added" && item.projectId) {
+  if (
+    (item.type === "project_member_added" ||
+      item.type === "project_member_role_changed") &&
+    item.projectId
+  ) {
     return `/projects/${item.projectId}/members`;
+  }
+  if (item.type === "project_member_removed") {
+    return null;
   }
   if (item.projectId) {
     return `/projects/${item.projectId}`;
@@ -108,6 +153,11 @@ function getNotificationDestination(item: NotificationItem): string | null {
 
 export function NotificationBell() {
   const [open, setOpen] = React.useState(false);
+  const [confirmingClearAll, setConfirmingClearAll] = React.useState(false);
+  const [feedback, setFeedback] = React.useState<{
+    tone: "success" | "error";
+    text: string;
+  } | null>(null);
   const containerRef = React.useRef<HTMLDivElement>(null);
   const router = useRouter();
 
@@ -116,9 +166,40 @@ export function NotificationBell() {
   const markReadMutation = useMarkNotificationAsRead();
   const markAllMutation = useMarkAllNotificationsAsRead();
   const deleteMutation = useDeleteNotification();
+  const clearAllMutation = useClearAllNotifications();
 
   const unreadCount = unreadCountQuery.data ?? 0;
-  const notifications = notificationsQuery.data ?? [];
+  const notifications = React.useMemo(
+    () => notificationsQuery.data ?? [],
+    [notificationsQuery.data]
+  );
+
+  const latestNotifications = React.useMemo(() => {
+    return [...notifications]
+      .sort(
+        (a, b) =>
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      )
+      .slice(0, 5);
+  }, [notifications]);
+
+  const handleConfirmClearAll = async () => {
+    if (clearAllMutation.isPending) return;
+    setFeedback(null);
+    try {
+      await clearAllMutation.mutateAsync();
+      setConfirmingClearAll(false);
+      setFeedback({ tone: "success", text: "All notifications cleared." });
+    } catch (error) {
+      setFeedback({
+        tone: "error",
+        text:
+          error instanceof ApiClientError
+            ? error.message
+            : "Failed to clear notifications.",
+      });
+    }
+  };
 
   React.useEffect(() => {
     if (!open) return;
@@ -212,7 +293,7 @@ export function NotificationBell() {
                     type="button"
                     variant="ghost"
                     size="xs"
-                    disabled={markAllMutation.isPending}
+                    disabled={markAllMutation.isPending || clearAllMutation.isPending}
                     onClick={() => markAllMutation.mutate()}
                     className="gap-1 text-[11px] text-muted-foreground hover:text-foreground"
                   >
@@ -225,6 +306,21 @@ export function NotificationBell() {
                       />
                     )}
                     <span>Mark all read</span>
+                  </Button>
+                )}
+                {notifications.length > 0 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    disabled={clearAllMutation.isPending}
+                    onClick={() => {
+                      setFeedback(null);
+                      setConfirmingClearAll((prev) => !prev);
+                    }}
+                    className="text-[11px] text-destructive/90 hover:bg-destructive/10 hover:text-destructive"
+                  >
+                    Clear All
                   </Button>
                 )}
                 <Button
@@ -248,6 +344,54 @@ export function NotificationBell() {
                 </Button>
               </div>
             </div>
+
+            {confirmingClearAll && notifications.length > 0 && (
+              <div className="flex items-center justify-between gap-2 border-b border-destructive/20 bg-destructive/10 px-4 py-2.5 text-xs">
+                <span className="font-medium text-destructive">
+                  Clear all notifications?
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    disabled={clearAllMutation.isPending}
+                    onClick={() => setConfirmingClearAll(false)}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="xs"
+                    disabled={clearAllMutation.isPending}
+                    onClick={() => void handleConfirmClearAll()}
+                    className="gap-1"
+                  >
+                    {clearAllMutation.isPending && (
+                      <RiLoader4Line className="size-3 animate-spin" />
+                    )}
+                    <span>
+                      {clearAllMutation.isPending ? "Clearing..." : "Confirm"}
+                    </span>
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {feedback && (
+              <div
+                role={feedback.tone === "error" ? "alert" : "status"}
+                className={cn(
+                  "border-b px-4 py-2 text-xs font-medium",
+                  feedback.tone === "error"
+                    ? "border-destructive/20 bg-destructive/10 text-destructive"
+                    : "border-primary/20 bg-primary/10 text-primary"
+                )}
+              >
+                {feedback.text}
+              </div>
+            )}
 
             {/* Body */}
             <div className="max-h-96 overflow-y-auto">
@@ -296,7 +440,7 @@ export function NotificationBell() {
                 </div>
               ) : (
                 <ul className="divide-y divide-border/60">
-                  {notifications.map((item) => {
+                  {latestNotifications.map((item) => {
                     const { Icon, className } = getNotificationIcon(item.type);
                     const destination = getNotificationDestination(item);
 
@@ -342,6 +486,23 @@ export function NotificationBell() {
                             {item.message}
                           </p>
                           <div className="mt-1 flex items-center gap-1.5 font-mono text-[10px] text-muted-foreground">
+                            {DEADLINE_BADGE_LABELS[item.type] && (
+                              <>
+                                <span
+                                  className={cn(
+                                    "rounded px-1.5 py-0.5 font-medium",
+                                    item.type === "task_overdue"
+                                      ? "bg-destructive/10 text-destructive"
+                                      : item.type === "task_due_today"
+                                        ? "bg-amber-500/10 text-amber-600 dark:text-amber-400"
+                                        : "bg-primary/10 text-primary"
+                                  )}
+                                >
+                                  {DEADLINE_BADGE_LABELS[item.type]}
+                                </span>
+                                <span>·</span>
+                              </>
+                            )}
                             {item.actor && (
                               <>
                                 <span>@{item.actor.username}</span>
@@ -395,6 +556,22 @@ export function NotificationBell() {
                   })}
                 </ul>
               )}
+            </div>
+
+            {/* Footer */}
+            <div className="flex items-center justify-between border-t border-border/70 bg-muted/20 px-4 py-2.5">
+              <span className="font-mono text-[11px] text-muted-foreground">
+                {notifications.length > 5
+                  ? `Showing 5 of ${notifications.length}`
+                  : `${notifications.length} total`}
+              </span>
+              <Link
+                href="/notifications"
+                onClick={() => setOpen(false)}
+                className="text-xs font-medium text-primary transition-colors hover:underline"
+              >
+                View All
+              </Link>
             </div>
           </motion.div>
         )}

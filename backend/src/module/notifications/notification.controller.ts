@@ -3,6 +3,7 @@ import { STATUS_CODES } from "../../constants";
 import type { AppEnv } from "../../types/hono";
 import { ApiResponse } from "../../utils/apiResponse.util";
 import {
+  clearAllNotificationsService,
   deleteNotificationService,
   getUnreadNotificationCountService,
   getUserNotificationsService,
@@ -70,6 +71,20 @@ export const deleteNotification = async (c: Context<AppEnv>) => {
 
   return c.json(
     new ApiResponse(STATUS_CODES.OK, "Notification deleted successfully", data),
+    STATUS_CODES.OK,
+  );
+};
+
+export const clearAllNotifications = async (c: Context<AppEnv>) => {
+  const user = c.get("user");
+  const data = await clearAllNotificationsService(user.id);
+
+  return c.json(
+    new ApiResponse(
+      STATUS_CODES.OK,
+      "All notifications cleared successfully",
+      data,
+    ),
     STATUS_CODES.OK,
   );
 };
