@@ -13,6 +13,7 @@ interface TaskListProps {
   tasks: ProjectTaskItem[];
   members: ProjectMemberItem[];
   canEdit?: boolean;
+  currentUserId?: string;
   onStatusUpdated?: (taskTitle: string, nextStatus: TaskStatus) => void;
   onStatusError?: (message: string) => void;
 }
@@ -21,6 +22,7 @@ export function TaskList({
   tasks,
   members,
   canEdit = false,
+  currentUserId,
   onStatusUpdated,
   onStatusError,
 }: TaskListProps) {
@@ -40,7 +42,7 @@ export function TaskList({
           assigneeUsername={
             task.assignedTo ? memberMap.get(task.assignedTo) : undefined
           }
-          canEdit={canEdit}
+          canEdit={canEdit || (Boolean(currentUserId) && task.assignedTo === currentUserId)}
           onStatusUpdated={(nextStatus) =>
             onStatusUpdated?.(task.title, nextStatus)
           }

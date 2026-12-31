@@ -18,6 +18,7 @@ interface TaskKanbanBoardProps {
   tasks: ProjectTaskItem[];
   members: ProjectMemberItem[];
   canEdit: boolean;
+  currentUserId?: string;
   updatingTaskId: string | null;
   onStatusChange: (taskId: string, nextStatus: TaskStatus) => void;
 }
@@ -26,6 +27,7 @@ export function TaskKanbanBoard({
   tasks,
   members,
   canEdit,
+  currentUserId,
   updatingTaskId,
   onStatusChange,
 }: TaskKanbanBoardProps) {
@@ -52,6 +54,16 @@ export function TaskKanbanBoard({
   const handleDropTask = (targetStatus: TaskStatus, taskId: string) => {
     const task = tasks.find((t) => t.id === taskId);
     if (!task || task.status === targetStatus) return;
+    const canEditTask =
+      canEdit || (Boolean(currentUserId) && task.assignedTo === currentUserId);
+    if (!canEditTask) return;
+    if (
+      targetStatus === "completed" &&
+      task.status !== "completed" &&
+      task.latestSubmissionStatus !== "approved"
+    ) {
+      return;
+    }
     onStatusChange(taskId, targetStatus);
   };
 
@@ -65,6 +77,7 @@ export function TaskKanbanBoard({
           tasks={tasksByStatus[col.status]}
           members={members}
           canEdit={canEdit}
+          currentUserId={currentUserId}
           updatingTaskId={updatingTaskId}
           onDragStart={handleDragStart}
           onDropTask={handleDropTask}

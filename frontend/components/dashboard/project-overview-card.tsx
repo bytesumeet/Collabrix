@@ -29,16 +29,46 @@ interface ProjectOverviewCardProps {
 }
 
 export function ProjectOverviewCard({ project }: ProjectOverviewCardProps) {
+  const isCompleted = project.status === "completed";
+  const isOnHold = project.status === "on_hold";
+  const isPlanning = project.status === "planning";
+  const isOverdue =
+    !isCompleted &&
+    Boolean(
+      project.dueDate &&
+        project.dueDate.slice(0, 10) < new Date().toISOString().slice(0, 10)
+    );
+
   return (
     <motion.article
       whileHover={{ y: -2 }}
       transition={SPRING_SNAPPY}
-      className="group flex flex-col justify-between gap-4 rounded-xl border border-border bg-background/60 p-4 transition-[border-color,box-shadow] duration-200 hover:border-primary/40 hover:shadow-xs"
+      className={cn(
+        "group flex flex-col justify-between gap-4 rounded-xl border bg-background/60 p-4 transition-[border-color,box-shadow] duration-200 hover:shadow-xs",
+        isOverdue
+          ? "border-destructive/35 bg-destructive/[0.03] hover:border-destructive/55"
+          : isOnHold
+            ? "border-amber-500/25 hover:border-amber-500/45"
+            : isPlanning
+              ? "border-sky-500/20 hover:border-sky-500/40"
+              : "border-border hover:border-primary/40"
+      )}
     >
       <div className="space-y-2.5">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <span
+              className={cn(
+                "flex size-8 shrink-0 items-center justify-center rounded-lg",
+                isOverdue
+                  ? "bg-destructive/12 text-destructive"
+                  : isOnHold
+                    ? "bg-amber-500/12 text-amber-500 dark:text-amber-400"
+                    : isPlanning
+                      ? "bg-sky-500/12 text-sky-500 dark:text-sky-400"
+                      : "bg-primary/10 text-primary"
+              )}
+            >
               <RiFolder3Line className="size-4" aria-hidden="true" />
             </span>
             <h3 className="truncate font-heading text-sm font-semibold text-foreground">
@@ -49,13 +79,18 @@ export function ProjectOverviewCard({ project }: ProjectOverviewCardProps) {
           <span
             className={cn(
               "shrink-0 rounded-md px-2 py-0.5 text-[11px] font-medium",
-              project.status === "completed" && "bg-primary/12 text-primary",
-              project.status === "planning" &&
-                "bg-secondary text-secondary-foreground",
-              project.status === "on_hold" && "bg-muted text-muted-foreground"
+              isOverdue &&
+                "border border-destructive/25 bg-destructive/12 text-destructive",
+              !isOverdue && isCompleted && "bg-primary/12 text-primary",
+              !isOverdue &&
+                isOnHold &&
+                "border border-amber-500/25 bg-amber-500/12 text-amber-600 dark:text-amber-400",
+              !isOverdue &&
+                isPlanning &&
+                "border border-sky-500/25 bg-sky-500/10 text-sky-600 dark:text-sky-400"
             )}
           >
-            {STATUS_LABELS[project.status]}
+            {isOverdue ? "Overdue" : STATUS_LABELS[project.status]}
           </span>
         </div>
 

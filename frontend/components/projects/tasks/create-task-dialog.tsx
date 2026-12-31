@@ -2,7 +2,9 @@
 
 import * as React from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
+import { DatePicker } from "@/components/ui/date-picker";
+import { SelectDropdown } from "@/components/ui/select-dropdown";
 import { RiAlertLine, RiLoader4Line } from "@remixicon/react";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,6 +27,7 @@ import { cn } from "@/lib/utils";
 interface CreateTaskDialogProps {
   projectId: string;
   projectTitle?: string;
+  projectDueDate?: string | null;
   members: ProjectMemberItem[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -34,6 +37,7 @@ interface CreateTaskDialogProps {
 export function CreateTaskDialog({
   projectId,
   projectTitle,
+  projectDueDate,
   members,
   open,
   onOpenChange,
@@ -44,8 +48,10 @@ export function CreateTaskDialog({
 
   const {
     register,
+    control,
     handleSubmit,
     reset,
+    setError,
     formState: { errors, isSubmitting },
   } = useForm<CreateTaskFormInput>({
     resolver: zodResolver(createTaskFormSchema),
@@ -69,6 +75,21 @@ export function CreateTaskDialog({
   const onSubmit = async (values: CreateTaskFormInput) => {
     if (createMutation.isPending) return;
     setServerError(null);
+
+    const projectDeadlineDay = projectDueDate
+      ? projectDueDate.slice(0, 10)
+      : null;
+    if (
+      values.dueDate &&
+      projectDeadlineDay &&
+      values.dueDate > projectDeadlineDay
+    ) {
+      setError("dueDate", {
+        type: "manual",
+        message: `Task due date cannot be after the project deadline (${projectDeadlineDay}).`,
+      });
+      return;
+    }
 
     try {
       const response = await createMutation.mutateAsync(values);
@@ -189,16 +210,23 @@ export function CreateTaskDialog({
               >
                 Priority
               </label>
-              <select
-                id="task-priority"
-                disabled={busy}
-                className="flex h-10 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50"
-                {...register("priority")}
-              >
-                <option value="low">Low</option>
-                <option value="medium">Medium</option>
-                <option value="high">High</option>
-              </select>
+              <Controller
+                name="priority"
+                control={control}
+                render={({ field }) => (
+                  <SelectDropdown
+                    id="task-priority"
+                    value={field.value ?? "medium"}
+                    onChange={field.onChange}
+                    disabled={busy}
+                    options={[
+                      { value: "low", label: "Low" },
+                      { value: "medium", label: "Medium" },
+                      { value: "high", label: "High" },
+                    ]}
+                  />
+                )}
+              />
             </div>
 
             <div className="space-y-1.5">
@@ -211,13 +239,25 @@ export function CreateTaskDialog({
                   (optional)
                 </span>
               </label>
-              <input
-                id="task-due-date"
-                type="date"
-                disabled={busy}
-                className="flex h-10 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50"
-                {...register("dueDate")}
+              <Controller
+                name="dueDate"
+                control={control}
+                render={({ field }) => (
+                  <DatePicker
+                    id="task-due-date"
+                    value={field.value ?? ""}
+                    onChange={field.onChange}
+                    minDate={new Date().toISOString().slice(0, 10)}
+                    disabled={busy}
+                    invalid={Boolean(errors.dueDate)}
+                  />
+                )}
               />
+              {errors.dueDate && (
+                <p className="text-xs text-destructive">
+                  {errors.dueDate.message}
+                </p>
+              )}
             </div>
           </div>
 
@@ -231,19 +271,25 @@ export function CreateTaskDialog({
                 (optional)
               </span>
             </label>
-            <select
-              id="task-assignee"
-              disabled={busy}
-              className="flex h-10 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50"
-              {...register("assignedTo")}
-            >
-              <option value="">Unassigned</option>
-              {members.map((member) => (
-                <option key={member.userId} value={member.userId}>
-                  @{member.username}
-                </option>
-              ))}
-            </select>
+            <Controller
+              name="assignedTo"
+              control={control}
+              render={({ field }) => (
+                <SelectDropdown
+                  id="task-assignee"
+                  value={field.value ?? ""}
+                  onChange={field.onChange}
+                  disabled={busy}
+                  options={[
+                    { value: "", label: "Unassigned" },
+                    ...members.map((member) => ({
+                      value: member.userId,
+                      label: `@${member.username}`,
+                    })),
+                  ]}
+                />
+              )}
+            />
           </div>
 
           <DialogFooter>

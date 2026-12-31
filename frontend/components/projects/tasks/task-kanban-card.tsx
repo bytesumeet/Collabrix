@@ -9,11 +9,9 @@ import {
   RiLoader4Line,
   RiUserLine,
 } from "@remixicon/react";
-import {
-  EASE_OUT_EXPO,
-  SPRING_SNAPPY,
-} from "@/components/landing/motion-primitives";
+import { EASE_OUT_EXPO } from "@/components/landing/motion-primitives";
 import { TaskPriorityBadge } from "@/components/projects/tasks/task-priority-badge";
+import { SelectDropdown } from "@/components/ui/select-dropdown";
 import type { ProjectTaskItem, TaskStatus } from "@/types/dashboard";
 import { cn } from "@/lib/utils";
 
@@ -46,6 +44,13 @@ export function TaskKanbanCard({
 }: TaskKanbanCardProps) {
   const dueDate = formatDueDate(task.dueDate);
   const isCompleted = task.status === "completed";
+  const isInProgress = task.status === "in_progress";
+  const isOverdue =
+    !isCompleted &&
+    Boolean(
+      task.dueDate &&
+        task.dueDate.slice(0, 10) < new Date().toISOString().slice(0, 10)
+    );
 
   return (
     <motion.div
@@ -59,7 +64,12 @@ export function TaskKanbanCard({
         draggable={canEdit && !isUpdating}
         onDragStart={(e) => onDragStart(e, task)}
         className={cn(
-          "group rounded-xl border border-border bg-card p-3.5 shadow-2xs transition-[border-color,box-shadow,opacity] duration-150 hover:border-primary/40 hover:shadow-xs",
+          "group rounded-xl border bg-card p-3.5 shadow-2xs transition-[border-color,box-shadow,opacity] duration-150 hover:shadow-xs",
+          isOverdue
+            ? "border-destructive/35 bg-destructive/[0.03] hover:border-destructive/55"
+            : isInProgress
+              ? "border-amber-500/25 hover:border-amber-500/45"
+              : "border-border hover:border-primary/40",
           canEdit && !isUpdating && "cursor-grab active:cursor-grabbing",
           isUpdating && "opacity-70"
         )}
@@ -99,9 +109,19 @@ export function TaskKanbanCard({
           <TaskPriorityBadge priority={task.priority} />
 
           {dueDate && (
-            <span className="inline-flex items-center gap-1 font-mono text-[11px] text-muted-foreground">
+            <span
+              className={cn(
+                "inline-flex items-center gap-1 font-mono text-[11px]",
+                isOverdue
+                  ? "font-medium text-destructive"
+                  : "text-muted-foreground"
+              )}
+            >
               <RiCalendarLine className="size-3" aria-hidden="true" />
-              <span>{dueDate}</span>
+              <span>
+                {dueDate}
+                {isOverdue ? " · Overdue" : ""}
+              </span>
             </span>
           )}
         </div>
@@ -115,33 +135,36 @@ export function TaskKanbanCard({
           </span>
 
           {canEdit && (
-            <motion.select
-              whileTap={{ scale: 0.98 }}
-              transition={SPRING_SNAPPY}
-              aria-label={`Change status for ${task.title}`}
-              value={task.status}
-              disabled={isUpdating}
-              onChange={(e) =>
-                onStatusChange(task.id, e.target.value as TaskStatus)
-              }
-              className="h-6 rounded-md border border-border bg-background px-1.5 text-[11px] font-medium text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-50"
+            <div
+              className="w-36 shrink-0"
+              onClick={(e) => e.stopPropagation()}
             >
-              <option value="todo">To Do</option>
-              <option value="in_progress">In Progress</option>
-              <option
-                value="completed"
-                disabled={
-                  task.status !== "completed" &&
-                  task.latestSubmissionStatus !== "approved"
-                }
-              >
-                Completed
-                {task.status !== "completed" &&
-                task.latestSubmissionStatus !== "approved"
-                  ? " (Needs Approval)"
-                  : ""}
-              </option>
-            </motion.select>
+              <SelectDropdown
+                ariaLabel={`Change status for ${task.title}`}
+                value={task.status}
+                disabled={isUpdating}
+                onChange={(nextStatus) => {
+                  if (nextStatus === task.status) return;
+                  onStatusChange(task.id, nextStatus as TaskStatus);
+                }}
+                options={[
+                  { value: "todo", label: "To Do" },
+                  { value: "in_progress", label: "In Progress" },
+                  {
+                    value: "completed",
+                    label:
+                      task.status !== "completed" &&
+                      task.latestSubmissionStatus !== "approved"
+                        ? "Completed (Locked)"
+                        : "Completed",
+                    disabled:
+                      task.status !== "completed" &&
+                      task.latestSubmissionStatus !== "approved",
+                  },
+                ]}
+                className="h-7 rounded-lg px-2 text-[11px] font-medium"
+              />
+            </div>
           )}
         </div>
       </div>

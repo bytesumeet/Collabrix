@@ -255,8 +255,12 @@ export function TaskSubmissionsSection({
   const submissions = submissionsQuery.data ?? [];
   const latestSubmission = submissions[0] ?? null;
 
+  const isSubmittedByCurrentAdmin =
+    currentUserRole === "project_admin" &&
+    latestSubmission?.submitter.id === currentUserId;
+
   const canReview =
-    assigneeRole === "project_admin"
+    assigneeRole === "project_admin" || isSubmittedByCurrentAdmin
       ? currentUserRole === "project_owner"
       : currentUserRole === "project_owner" ||
         currentUserRole === "project_admin";

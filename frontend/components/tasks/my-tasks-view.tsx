@@ -10,6 +10,7 @@ import {
   RiCalendarLine,
   RiCheckboxBlankCircleLine,
   RiCheckboxCircleFill,
+  RiErrorWarningFill,
   RiFolder3Line,
   RiProgress3Line,
   RiRefreshLine,
@@ -26,6 +27,7 @@ import { TaskPriorityBadge } from "@/components/projects/tasks/task-priority-bad
 import { TaskSkeleton } from "@/components/projects/tasks/task-skeleton";
 import { TaskStatusBadge } from "@/components/projects/tasks/task-status-badge";
 import { Button } from "@/components/ui/button";
+import { SelectDropdown } from "@/components/ui/select-dropdown";
 import { useProjects } from "@/hooks/use-projects";
 import { useMyTasks } from "@/hooks/use-tasks";
 import { ApiClientError } from "@/lib/api-client";
@@ -331,44 +333,50 @@ export function MyTasksView() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <select
-              aria-label="Filter by project"
-              value={projectFilter}
-              onChange={(e) => setProjectFilter(e.target.value)}
-              className="h-8 rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
-            >
-              <option value="all">All Projects</option>
-              {(projectsQuery.data ?? []).map((project) => (
-                <option key={project.id} value={project.id}>
-                  {project.title}
-                </option>
-              ))}
-            </select>
+            <div className="w-36">
+              <SelectDropdown
+                ariaLabel="Filter by project"
+                value={projectFilter}
+                onChange={setProjectFilter}
+                className="h-8 rounded-lg border-border bg-card px-2.5 text-xs font-medium"
+                options={[
+                  { value: "all", label: "All Projects" },
+                  ...(projectsQuery.data ?? []).map((project) => ({
+                    value: project.id,
+                    label: project.title,
+                  })),
+                ]}
+              />
+            </div>
 
-            <select
-              aria-label="Filter by priority"
-              value={priorityFilter}
-              onChange={(e) =>
-                setPriorityFilter(e.target.value as PriorityFilter)
-              }
-              className="h-8 rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
-            >
-              <option value="all">All Priorities</option>
-              <option value="high">High Priority</option>
-              <option value="medium">Medium Priority</option>
-              <option value="low">Low Priority</option>
-            </select>
+            <div className="w-36">
+              <SelectDropdown
+                ariaLabel="Filter by priority"
+                value={priorityFilter}
+                onChange={(val) => setPriorityFilter(val as PriorityFilter)}
+                className="h-8 rounded-lg border-border bg-card px-2.5 text-xs font-medium"
+                options={[
+                  { value: "all", label: "All Priorities" },
+                  { value: "high", label: "High Priority" },
+                  { value: "medium", label: "Medium Priority" },
+                  { value: "low", label: "Low Priority" },
+                ]}
+              />
+            </div>
 
-            <select
-              aria-label="Sort tasks"
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as SortOption)}
-              className="h-8 rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
-            >
-              <option value="default">Sort: Newest First</option>
-              <option value="due_date_asc">Sort: Due Date (Soonest)</option>
-              <option value="created_asc">Sort: Oldest First</option>
-            </select>
+            <div className="w-44">
+              <SelectDropdown
+                ariaLabel="Sort tasks"
+                value={sortBy}
+                onChange={(val) => setSortBy(val as SortOption)}
+                className="h-8 rounded-lg border-border bg-card px-2.5 text-xs font-medium"
+                options={[
+                  { value: "default", label: "Sort: Newest First" },
+                  { value: "due_date_asc", label: "Sort: Due Date (Soonest)" },
+                  { value: "created_asc", label: "Sort: Oldest First" },
+                ]}
+              />
+            </div>
           </div>
         </div>
       </div>
@@ -443,6 +451,14 @@ export function MyTasksView() {
           {filteredTasks.map((task) => {
             const project = projectMap.get(task.projectId);
             const isCompleted = task.status === "completed";
+            const isInProgress = task.status === "in_progress";
+            const isOverdue =
+              !isCompleted &&
+              Boolean(
+                task.dueDate &&
+                  task.dueDate.slice(0, 10) <
+                    new Date().toISOString().slice(0, 10)
+              );
             const dueFormatted = formatDate(task.dueDate);
             const createdFormatted = formatDate(task.createdAt);
 
@@ -452,12 +468,29 @@ export function MyTasksView() {
                 variants={fadeUpVariants}
                 whileHover={{ y: -1.5 }}
                 transition={SPRING_SNAPPY}
-                className="relative flex flex-col justify-between gap-3 rounded-2xl border border-border bg-card p-4 shadow-2xs transition-[border-color,box-shadow] duration-200 hover:border-primary/35 hover:shadow-xs sm:flex-row sm:items-center sm:p-5"
+                className={cn(
+                  "group relative flex cursor-pointer flex-col justify-between gap-3 rounded-2xl border bg-card p-4 shadow-2xs transition-[border-color,box-shadow] duration-200 hover:shadow-xs sm:flex-row sm:items-center sm:p-5",
+                  isOverdue
+                    ? "border-destructive/35 bg-destructive/[0.03] hover:border-destructive/55"
+                    : isInProgress
+                      ? "border-amber-500/25 hover:border-amber-500/45"
+                      : "border-border hover:border-primary/40"
+                )}
               >
                 <div className="flex min-w-0 items-start gap-3">
                   {isCompleted ? (
                     <RiCheckboxCircleFill
                       className="mt-0.5 size-4.5 shrink-0 text-primary"
+                      aria-hidden="true"
+                    />
+                  ) : isOverdue ? (
+                    <RiErrorWarningFill
+                      className="mt-0.5 size-4.5 shrink-0 text-destructive"
+                      aria-hidden="true"
+                    />
+                  ) : isInProgress ? (
+                    <RiProgress3Line
+                      className="mt-0.5 size-4.5 shrink-0 text-amber-500 dark:text-amber-400"
                       aria-hidden="true"
                     />
                   ) : (
@@ -470,11 +503,11 @@ export function MyTasksView() {
                   <div className="min-w-0 space-y-1.5">
                     <Link
                       href={`/projects/${task.projectId}/tasks/${task.id}`}
-                      className="group/title inline-flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="inline-flex items-center gap-1.5 rounded-sm after:absolute after:inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <h3
                         className={cn(
-                          "font-heading text-sm font-semibold transition-colors group-hover/title:text-primary sm:text-base",
+                          "font-heading text-sm font-semibold transition-colors group-hover:text-primary sm:text-base",
                           isCompleted
                             ? "text-muted-foreground line-through"
                             : "text-card-foreground"
@@ -483,7 +516,7 @@ export function MyTasksView() {
                         {task.title}
                       </h3>
                       <RiArrowRightLine
-                        className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-all duration-150 group-hover/title:translate-x-0.5 group-hover/title:text-primary group-hover/title:opacity-100"
+                        className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-all duration-150 group-hover:translate-x-0.5 group-hover:text-primary group-hover:opacity-100"
                         aria-hidden="true"
                       />
                     </Link>
@@ -492,7 +525,7 @@ export function MyTasksView() {
                       {project ? (
                         <Link
                           href={`/projects/${project.id}`}
-                          className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-0.5 text-[11px] font-medium text-foreground transition-colors hover:border-primary/40 hover:text-primary"
+                          className="relative z-10 inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-0.5 text-[11px] font-medium text-foreground transition-colors hover:border-primary/40 hover:text-primary"
                         >
                           <RiFolder3Line
                             className="size-3 text-primary"
@@ -508,12 +541,20 @@ export function MyTasksView() {
                       )}
 
                       {dueFormatted && (
-                        <span className="inline-flex items-center gap-1 font-mono text-[11px]">
+                        <span
+                          className={cn(
+                            "inline-flex items-center gap-1 font-mono text-[11px]",
+                            isOverdue && "font-medium text-destructive"
+                          )}
+                        >
                           <RiCalendarLine
                             className="size-3.5"
                             aria-hidden="true"
                           />
-                          <span>Due {dueFormatted}</span>
+                          <span>
+                            Due {dueFormatted}
+                            {isOverdue ? " · Overdue" : ""}
+                          </span>
                         </span>
                       )}
 

@@ -2,7 +2,9 @@
 
 import * as React from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
+import { DatePicker } from "@/components/ui/date-picker";
+import { SelectDropdown } from "@/components/ui/select-dropdown";
 import { RiAlertLine, RiLoader4Line } from "@remixicon/react";
 import { Button } from "@/components/ui/button";
 import {
@@ -35,6 +37,7 @@ function toDateInputValue(value: string | null): string {
 
 interface EditTaskDialogProps {
   projectId: string;
+  projectDueDate?: string | null;
   task: ProjectTaskItem;
   members: ProjectMemberItem[];
   latestSubmissionStatus?: TaskSubmissionStatus | null;
@@ -45,6 +48,7 @@ interface EditTaskDialogProps {
 
 export function EditTaskDialog({
   projectId,
+  projectDueDate,
   task,
   members,
   latestSubmissionStatus,
@@ -57,7 +61,9 @@ export function EditTaskDialog({
 
   const {
     register,
+    control,
     handleSubmit,
+    setError,
     formState: { errors, isSubmitting },
   } = useForm<UpdateTaskFormInput>({
     resolver: zodResolver(updateTaskFormSchema),
@@ -81,6 +87,21 @@ export function EditTaskDialog({
   const onSubmit = async (values: UpdateTaskFormInput) => {
     if (updateMutation.isPending) return;
     setServerError(null);
+
+    const projectDeadlineDay = projectDueDate
+      ? projectDueDate.slice(0, 10)
+      : null;
+    if (
+      values.dueDate &&
+      projectDeadlineDay &&
+      values.dueDate > projectDeadlineDay
+    ) {
+      setError("dueDate", {
+        type: "manual",
+        message: `Task due date cannot be after the project deadline (${projectDeadlineDay}).`,
+      });
+      return;
+    }
 
     try {
       const response = await updateMutation.mutateAsync(values);
@@ -197,28 +218,33 @@ export function EditTaskDialog({
               >
                 Status
               </label>
-              <select
-                id="edit-task-status"
-                disabled={busy}
-                className="flex h-10 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50"
-                {...register("status")}
-              >
-                <option value="todo">To Do</option>
-                <option value="in_progress">In Progress</option>
-                <option
-                  value="completed"
-                  disabled={
-                    task.status !== "completed" &&
-                    latestSubmissionStatus !== "approved"
-                  }
-                >
-                  Completed
-                  {task.status !== "completed" &&
-                  latestSubmissionStatus !== "approved"
-                    ? " (Requires approved submission)"
-                    : ""}
-                </option>
-              </select>
+              <Controller
+                name="status"
+                control={control}
+                render={({ field }) => (
+                  <SelectDropdown
+                    id="edit-task-status"
+                    value={field.value ?? task.status}
+                    onChange={field.onChange}
+                    disabled={busy}
+                    options={[
+                      { value: "todo", label: "To Do" },
+                      { value: "in_progress", label: "In Progress" },
+                      {
+                        value: "completed",
+                        label:
+                          task.status !== "completed" &&
+                          latestSubmissionStatus !== "approved"
+                            ? "Completed (Requires approved submission)"
+                            : "Completed",
+                        disabled:
+                          task.status !== "completed" &&
+                          latestSubmissionStatus !== "approved",
+                      },
+                    ]}
+                  />
+                )}
+              />
               {task.status !== "completed" &&
                 latestSubmissionStatus !== "approved" && (
                   <p className="text-[11px] text-muted-foreground">
@@ -235,16 +261,23 @@ export function EditTaskDialog({
               >
                 Priority
               </label>
-              <select
-                id="edit-task-priority"
-                disabled={busy}
-                className="flex h-10 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50"
-                {...register("priority")}
-              >
-                <option value="low">Low</option>
-                <option value="medium">Medium</option>
-                <option value="high">High</option>
-              </select>
+              <Controller
+                name="priority"
+                control={control}
+                render={({ field }) => (
+                  <SelectDropdown
+                    id="edit-task-priority"
+                    value={field.value ?? task.priority}
+                    onChange={field.onChange}
+                    disabled={busy}
+                    options={[
+                      { value: "low", label: "Low" },
+                      { value: "medium", label: "Medium" },
+                      { value: "high", label: "High" },
+                    ]}
+                  />
+                )}
+              />
             </div>
           </div>
 
@@ -256,19 +289,25 @@ export function EditTaskDialog({
               >
                 Assign To
               </label>
-              <select
-                id="edit-task-assignee"
-                disabled={busy}
-                className="flex h-10 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50"
-                {...register("assignedTo")}
-              >
-                <option value="">Unassigned</option>
-                {members.map((member) => (
-                  <option key={member.userId} value={member.userId}>
-                    @{member.username}
-                  </option>
-                ))}
-              </select>
+              <Controller
+                name="assignedTo"
+                control={control}
+                render={({ field }) => (
+                  <SelectDropdown
+                    id="edit-task-assignee"
+                    value={field.value ?? ""}
+                    onChange={field.onChange}
+                    disabled={busy}
+                    options={[
+                      { value: "", label: "Unassigned" },
+                      ...members.map((member) => ({
+                        value: member.userId,
+                        label: `@${member.username}`,
+                      })),
+                    ]}
+                  />
+                )}
+              />
             </div>
 
             <div className="space-y-1.5">
@@ -278,13 +317,25 @@ export function EditTaskDialog({
               >
                 Due Date
               </label>
-              <input
-                id="edit-task-due-date"
-                type="date"
-                disabled={busy}
-                className="flex h-10 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50"
-                {...register("dueDate")}
+              <Controller
+                name="dueDate"
+                control={control}
+                render={({ field }) => (
+                  <DatePicker
+                    id="edit-task-due-date"
+                    value={field.value ?? ""}
+                    onChange={field.onChange}
+                    minDate={new Date().toISOString().slice(0, 10)}
+                    disabled={busy}
+                    invalid={Boolean(errors.dueDate)}
+                  />
+                )}
               />
+              {errors.dueDate && (
+                <p className="text-xs text-destructive">
+                  {errors.dueDate.message}
+                </p>
+              )}
             </div>
           </div>
 

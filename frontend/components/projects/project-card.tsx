@@ -51,6 +51,32 @@ export function ProjectCard({
   layoutMode = "grid",
 }: ProjectCardProps) {
   const isList = layoutMode === "list";
+  const isCompleted = project.status === "completed";
+  const isOnHold = project.status === "on_hold";
+  const isPlanning = project.status === "planning";
+  const isOverdue =
+    !isCompleted &&
+    Boolean(
+      project.dueDate &&
+        project.dueDate.slice(0, 10) < new Date().toISOString().slice(0, 10)
+    );
+
+  const badgeLabel = isOverdue
+    ? "Overdue"
+    : PROJECT_STATUS_LABELS[project.status];
+
+  const badgeClassName = cn(
+    "shrink-0 rounded-md px-2 py-0.5 text-[11px] font-medium",
+    isOverdue &&
+      "border border-destructive/25 bg-destructive/12 text-destructive",
+    !isOverdue && isCompleted && "bg-primary/12 text-primary",
+    !isOverdue &&
+      isOnHold &&
+      "border border-amber-500/25 bg-amber-500/12 text-amber-600 dark:text-amber-400",
+    !isOverdue &&
+      isPlanning &&
+      "border border-sky-500/25 bg-sky-500/10 text-sky-600 dark:text-sky-400"
+  );
 
   return (
     <motion.article
@@ -59,7 +85,14 @@ export function ProjectCard({
       whileHover={{ y: -2 }}
       transition={SPRING_SNAPPY}
       className={cn(
-        "group rounded-2xl border border-border bg-card p-5 shadow-2xs transition-[border-color,box-shadow] duration-200 hover:border-primary/40 hover:shadow-sm",
+        "group rounded-2xl border bg-card p-5 shadow-2xs transition-[border-color,box-shadow] duration-200 hover:shadow-sm",
+        isOverdue
+          ? "border-destructive/35 bg-destructive/[0.03] hover:border-destructive/55"
+          : isOnHold
+            ? "border-amber-500/25 hover:border-amber-500/45"
+            : isPlanning
+              ? "border-sky-500/20 hover:border-sky-500/40"
+              : "border-border hover:border-primary/40",
         isList
           ? "flex flex-col justify-between gap-4 sm:flex-row sm:items-center"
           : "flex flex-col justify-between gap-4"
@@ -68,33 +101,41 @@ export function ProjectCard({
       <div className={cn("min-w-0 space-y-2.5", isList && "flex-1")}>
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary transition-transform duration-150 group-hover:scale-105">
+            <span
+              className={cn(
+                "flex size-9 shrink-0 items-center justify-center rounded-xl transition-transform duration-150 group-hover:scale-105",
+                isOverdue
+                  ? "bg-destructive/12 text-destructive"
+                  : isOnHold
+                    ? "bg-amber-500/12 text-amber-500 dark:text-amber-400"
+                    : isPlanning
+                      ? "bg-sky-500/12 text-sky-500 dark:text-sky-400"
+                      : "bg-primary/10 text-primary"
+              )}
+            >
               <RiFolder3Line className="size-4.5" aria-hidden="true" />
             </span>
             <div className="min-w-0">
               <h3 className="truncate font-heading text-base font-semibold text-card-foreground">
                 {project.title}
               </h3>
-              <p className="inline-flex items-center gap-1 font-mono text-[11px] text-muted-foreground">
+              <p
+                className={cn(
+                  "inline-flex items-center gap-1 font-mono text-[11px]",
+                  isOverdue ? "font-medium text-destructive" : "text-muted-foreground"
+                )}
+              >
                 <RiCalendarLine className="size-3" aria-hidden="true" />
-                <span>Created {formatCreatedDate(project.createdAt)}</span>
+                <span>
+                  {isOverdue && project.dueDate
+                    ? `Due ${formatCreatedDate(project.dueDate)} · Overdue`
+                    : `Created ${formatCreatedDate(project.createdAt)}`}
+                </span>
               </p>
             </div>
           </div>
 
-          {!isList && (
-            <span
-              className={cn(
-                "shrink-0 rounded-md px-2 py-0.5 text-[11px] font-medium",
-                project.status === "completed" && "bg-primary/12 text-primary",
-                project.status === "planning" &&
-                  "bg-secondary text-secondary-foreground",
-                project.status === "on_hold" && "bg-muted text-muted-foreground"
-              )}
-            >
-              {PROJECT_STATUS_LABELS[project.status]}
-            </span>
-          )}
+          {!isList && <span className={badgeClassName}>{badgeLabel}</span>}
         </div>
 
         <p
@@ -117,17 +158,8 @@ export function ProjectCard({
       >
         <div className="flex items-center gap-2">
           {isList && (
-            <span
-              className={cn(
-                "shrink-0 rounded-md px-2.5 py-1 text-[11px] font-medium",
-                project.status === "completed" && "bg-primary/12 text-primary",
-                project.status === "planning" &&
-                  "bg-secondary text-secondary-foreground",
-                project.status === "on_hold" &&
-                  "bg-muted text-muted-foreground"
-              )}
-            >
-              {PROJECT_STATUS_LABELS[project.status]}
+            <span className={cn(badgeClassName, "px-2.5 py-1")}>
+              {badgeLabel}
             </span>
           )}
 

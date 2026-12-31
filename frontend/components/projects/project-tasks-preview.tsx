@@ -9,6 +9,8 @@ import {
   RiCalendarLine,
   RiCheckboxBlankCircleLine,
   RiCheckboxCircleFill,
+  RiErrorWarningFill,
+  RiProgress3Line,
   RiTaskLine,
 } from "@remixicon/react";
 import { fadeUpVariants } from "@/components/landing/motion-primitives";
@@ -163,6 +165,15 @@ export function ProjectTasksPreview({
           <ul className="space-y-2.5">
             {filteredTasks.map((task) => {
               const due = formatDueDate(task.dueDate);
+              const isCompleted = task.status === "completed";
+              const isInProgress = task.status === "in_progress";
+              const isOverdue =
+                !isCompleted &&
+                Boolean(
+                  task.dueDate &&
+                    task.dueDate.slice(0, 10) <
+                      new Date().toISOString().slice(0, 10)
+                );
               const assigneeUsername = task.assignedTo
                 ? memberMap.get(task.assignedTo)
                 : undefined;
@@ -170,12 +181,29 @@ export function ProjectTasksPreview({
               return (
                 <li
                   key={task.id}
-                  className="flex flex-col justify-between gap-2.5 rounded-xl border border-border/80 bg-background/60 p-3.5 transition-colors hover:border-primary/35 sm:flex-row sm:items-center"
+                  className={cn(
+                    "group relative flex cursor-pointer flex-col justify-between gap-2.5 rounded-xl border bg-background/60 p-3.5 transition-colors sm:flex-row sm:items-center",
+                    isOverdue
+                      ? "border-destructive/35 bg-destructive/[0.03] hover:border-destructive/55"
+                      : isInProgress
+                        ? "border-amber-500/25 hover:border-amber-500/45"
+                        : "border-border/80 hover:border-primary/40"
+                  )}
                 >
                   <div className="flex min-w-0 items-start gap-2.5 sm:items-center">
-                    {task.status === "completed" ? (
+                    {isCompleted ? (
                       <RiCheckboxCircleFill
                         className="mt-0.5 size-4 shrink-0 text-primary sm:mt-0"
+                        aria-hidden="true"
+                      />
+                    ) : isOverdue ? (
+                      <RiErrorWarningFill
+                        className="mt-0.5 size-4 shrink-0 text-destructive sm:mt-0"
+                        aria-hidden="true"
+                      />
+                    ) : isInProgress ? (
+                      <RiProgress3Line
+                        className="mt-0.5 size-4 shrink-0 text-amber-500 dark:text-amber-400 sm:mt-0"
                         aria-hidden="true"
                       />
                     ) : (
@@ -188,8 +216,8 @@ export function ProjectTasksPreview({
                       <Link
                         href={`/projects/${projectId}/tasks/${task.id}`}
                         className={cn(
-                          "block truncate text-sm font-medium transition-colors hover:text-primary",
-                          task.status === "completed"
+                          "block truncate text-sm font-medium transition-colors after:absolute after:inset-0 group-hover:text-primary",
+                          isCompleted
                             ? "text-muted-foreground line-through"
                             : "text-foreground"
                         )}
@@ -201,12 +229,20 @@ export function ProjectTasksPreview({
                           <span className="font-mono">@{assigneeUsername}</span>
                         )}
                         {due && (
-                          <span className="inline-flex items-center gap-1 font-mono">
+                          <span
+                            className={cn(
+                              "inline-flex items-center gap-1 font-mono",
+                              isOverdue && "font-medium text-destructive"
+                            )}
+                          >
                             <RiCalendarLine
                               className="size-3"
                               aria-hidden="true"
                             />
-                            <span>Due {due}</span>
+                            <span>
+                              Due {due}
+                              {isOverdue ? " · Overdue" : ""}
+                            </span>
                           </span>
                         )}
                       </div>

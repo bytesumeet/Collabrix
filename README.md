@@ -1,195 +1,99 @@
 # Collabrix
 
-A collaborative project management backend built with **Bun**, **Hono**, **Drizzle ORM**, **PostgreSQL (Neon)**, **Zod**, and **Resend**.
+**"Plan projects. Collaborate with your team. Submit work. Get it approved."**
 
-## Features
+Collabrix is a full-stack collaborative project management platform built with **Next.js App Router**, **TypeScript**, **Tailwind CSS**, **Bun**, **Hono**, **Drizzle ORM**, and **PostgreSQL (Neon)**.
 
-### Implemented
-- **Authentication & Account Security**
-  - Registration with **Argon2id** password hashing and 15-minute **Resend** email verification tokens (SHA-256 hashed in DB).
-  - Verified-email login enforcement (`403` until verified).
-  - **JWT** access tokens (1 hour) and refresh tokens (90 days) stored in `httpOnly` cookies, with `Authorization: Bearer <token>` header fallback in `authMiddleware`.
-  - Refresh token rotation, sign-out, forgot/reset password, and authenticated password change.
-- **Projects & Role-Based Team Management**
-  - Project CRUD (`planning`, `on_hold`, `completed`) with `dueDate` (`YYYY-MM-DD`).
-  - Automatic `project_owner` membership creation inside a database transaction.
-  - Invitation-based onboarding (`pending`, `accepted`, `rejected`, `expired`, 7-day expiry) with email notifications and concurrency-safe acceptance/rejection.
-  - Role-based member management (`project_owner`, `project_admin`, `member`).
-- **Tasks**
-  - Project-scoped Task CRUD with `status` (`todo`, `in_progress`, `completed`), `priority` (`low`, `medium`, `high`), `dueDate`, and project-member `assignedTo` validation.
-  - Personal assigned tasks endpoint (`GET /api/v1/tasks/me`) filtered by active project membership.
-- **Dashboard**
-  - Aggregated overview counts (`totalProjects`, `totalTasks`, `tasksByStatus`, `overdueTasks`, `dueSoonTasks` within 7 days), 5 most recent projects, and 5 most recently updated assigned tasks.
+---
 
-### Planned
-- User avatars (Cloudinary)
-- Task submissions & subtasks
-- Project notes
-- File uploads & task attachments (Cloudflare R2)
-- Welcome email trigger
-- Frontend application (`frontend/`)
+## Core Features
+
+### Authentication & Security
+- **Account Lifecycle**: Registration with **Argon2id** password hashing, **Resend** email verification (15-minute SHA-256 hashed tokens), verified-email login enforcement, forgot/reset password, and authenticated profile (`/settings`) + password updates.
+- **Session & Token Revocation**: `httpOnly` cookie-based JWT access tokens (1h) and refresh tokens (90d) with atomic refresh-token rotation and `tokenVersion`-based immediate revocation on sign-out, password change, and password reset.
+
+### Projects, Members & Invitations
+- **Project Management**: Create, update (via Project Settings), and delete projects (`planning`, `on_hold`, `completed`) with `dueDate` (`YYYY-MM-DD`) and `lastActivityAt` tracking.
+- **Role-Based Access Control**: Three project roles — `project_owner`, `project_admin`, and `member` — enforced server-side on every endpoint.
+- **Member Management**: Promote/demote between `project_admin` and `member`, remove members (automatically unassigning their project tasks), and send global role-change/removal notifications.
+- **Invitations**: 7-day project invitations (`pending`, `accepted`, `rejected`, `expired`, `revoked`), resend preserving UUID, revoke, and resilient email-delivery status reporting (`emailSent`).
+- **Project Completion Suggestion**: Automatically prompts the `project_owner` to mark a `planning` project as `completed` once all tasks (at least 1) reach `completed`.
+- **Project Insights (`/projects/[projectId]/insights`)**: Real-time analytics with `7d` / `30d` / `all` date-range filtering, status donut chart, priority bar chart, deadline breakdown, submission stats, and team workload.
+
+### Tasks, Work Submissions & Collaboration
+- **Task Management (`/projects/[projectId]/tasks` & `/my-tasks`)**: Create, edit, assign, filter, sort, and drag-and-drop tasks across List and Kanban views. Enforces `task.dueDate <= project.dueDate`.
+- **Work Submissions & Approval Gating**: Assignees submit text work (`pending_review` → `approved` / `changes_requested`) and resubmit when changes are requested. Submissions for `project_admin`-assigned tasks can only be reviewed by the `project_owner`. Tasks **cannot transition to `completed`** until their latest submission is `approved`. Database-level partial unique index prevents duplicate active submissions.
+- **Comments & Activity Timeline**: Task comments (author edit; author/owner/admin delete) and chronological `task_activities` timeline + project/dashboard activity feeds.
+
+### Calendar, Search, Notifications & Real-Time SSE
+- **Calendar (`/calendar`)**: Month, Week, and Agenda views with overdue highlighting and client-side filters.
+- **Workspace Search (`⌘K` / `Ctrl+K`)**: Global command palette searching accessible projects, tasks, and teammates.
+- **Notifications & Deadline Reminders**: Notification Center (`/notifications`) + latest-5 bell dropdown with **Mark all read** and **Clear All** (`DELETE /api/v1/notifications`). Hourly Bun scheduler sends deduplicated **Due Tomorrow**, **Due Today**, and **Overdue** notifications.
+- **Real-Time Updates (SSE)**: Authenticated Server-Sent Events (`GET /api/v1/realtime` via same-origin streaming route `/api/v1/realtime`) with 15s heartbeats, automatic reconnect, and targeted TanStack Query invalidations across projects, tasks, comments, submissions, invitations, members, and notifications.
+
+---
 
 ## Tech Stack
 
-- **Runtime:** [Bun](https://bun.sh/)
-- **Framework:** [Hono](https://hono.dev/)
-- **Database & ORM:** PostgreSQL ([Neon Serverless](https://neon.tech/)) + [Drizzle ORM](https://orm.drizzle.team/)
-- **Validation:** [Zod](https://zod.dev/)
-- **Email:** [Resend](https://resend.com/)
+- **Frontend**: Next.js 16 (App Router, Turbopack), React 19, TypeScript, Tailwind CSS v4, shadcn/ui, TanStack Query v5, React Hook Form, Zod, Zustand, Motion, Remix Icon
+- **Backend**: Bun, Hono, Drizzle ORM, PostgreSQL (Neon Serverless), Zod, Resend
+
+---
 
 ## Project Structure
 
 ```text
 Collabrix/
 ├── backend/
-│   ├── drizzle/                        # Generated Drizzle SQL migrations
-│   ├── drizzle.config.ts               # Drizzle Kit configuration
+│   ├── drizzle/                        # Drizzle SQL migrations
+│   ├── drizzle.config.ts
 │   ├── package.json
-│   ├── PRD.md                          # Product Requirements Document
 │   └── src/
-│       ├── app.ts                      # Hono app, CORS, global error handler & route mounting
-│       ├── constants.ts                # Status codes, enums, token TTLs & template IDs
-│       ├── index.ts                    # Bun server entry point
+│       ├── app.ts                      # Hono app, CORS, error handler & route mounting
+│       ├── constants.ts                # Status codes, enums, token TTLs
+│       ├── index.ts                    # Bun server entry point & deadline scheduler
 │       ├── config/env.ts               # Zod-validated environment variables
-│       ├── db/
-│       │   ├── index.ts                # Drizzle Neon Serverless client
-│       │   └── schema/                 # user, project, projectMember, projectInvitation, task
+│       ├── db/schema/                  # Drizzle PostgreSQL schemas & indexes
 │       ├── middleware/auth.middleware.ts
 │       ├── module/
-│       │   ├── dashboard/              # controller, route, service
-│       │   ├── project-invitation/     # controller, route, service, validation
-│       │   ├── projectMembers/         # controller, route, service, validation
-│       │   ├── projects/               # controller, route, service, validation
-│       │   ├── tasks/                  # controller, route, service, validation
-│       │   └── users/                  # controller, route, service, validation
-│       ├── service/email.service.ts    # Resend template email sender
-│       ├── types/hono.ts               # AppEnv & AuthUser types
-│       └── utils/                      # apiError.util.ts, apiResponse.util.ts, validation.util.ts
-└── frontend/                           # Upcoming frontend application
+│       │   ├── dashboard/
+│       │   ├── notifications/          # Notifications CRUD + deadline reminder scheduler
+│       │   ├── project-invitation/
+│       │   ├── projectMembers/
+│       │   ├── projects/               # Projects CRUD, activity feeds & insights
+│       │   ├── realtime/               # SSE hub, route & event types
+│       │   ├── search/
+│       │   ├── task-collaborations/    # Comments & task activity timeline
+│       │   ├── task-submissions/       # Work submissions & review workflow
+│       │   ├── tasks/
+│       │   └── users/
+│       └── service/email.service.ts
+└── frontend/
+    ├── app/
+    │   ├── (auth)/                     # Sign-in, sign-up, verify-email, forgot/reset password
+    │   ├── (dashboard)/                # Dashboard, projects, tasks, calendar, notifications, settings
+    │   ├── api/v1/realtime/route.ts    # Same-origin SSE streaming proxy
+    │   └── invitations/[invitationId]/
+    ├── components/                     # Modular UI, dashboard, project, task, calendar & landing components
+    ├── hooks/                          # TanStack Query & SSE hooks
+    ├── schemas/                        # Zod form validation schemas
+    ├── services/                       # Typed API clients
+    ├── stores/                         # Zustand UI/auth stores
+    └── types/                          # Shared TypeScript interfaces
 ```
 
-## API Reference (`/api/v1`)
-
-### Response & Error Format
-
-All endpoints return a consistent JSON envelope:
-
-```json
-{
-  "statusCode": 200,
-  "message": "Success message",
-  "data": {},
-  "success": true
-}
-```
-
-Validation errors return `400` with `data` containing field-level issues:
-
-```json
-{
-  "statusCode": 400,
-  "message": "Validation failed",
-  "data": [
-    { "field": "email", "reason": "Invalid email address" }
-  ],
-  "success": false
-}
-```
-
-### Health
-| Method | Endpoint | Auth | Description |
-| --- | --- | --- | --- |
-| `GET` | `/api/v1/health` | Public | Server health status, uptime, and timestamp |
-
-### Users (`/api/v1/users`)
-| Method | Endpoint | Auth | Description |
-| --- | --- | --- | --- |
-| `POST` | `/sign-up` | Public | Register user and send verification email |
-| `POST` | `/sign-in` | Public | Sign in (requires verified email) and set auth cookies |
-| `POST` | `/sign-out` | Protected | Clear stored refresh token and auth cookies |
-| `POST` | `/refresh-token` | `refreshToken` cookie | Rotate `accessToken` and `refreshToken` cookies |
-| `GET` | `/verify-email/:token` | Public | Verify email using 64-char hex token |
-| `POST` | `/resend-verification-email` | Public | Resend verification email |
-| `POST` | `/forgot-password` | Public | Send password reset email (15-min token) |
-| `POST` | `/reset-password/:token` | Public | Reset password with token and revoke refresh token |
-| `POST` | `/change-password` | Protected | Change password using `previousPassword` and `newPassword` |
-| `GET` | `/me` | Protected | Get authenticated user profile |
-
-### Projects (`/api/v1/projects`)
-| Method | Endpoint | Auth / Role | Description |
-| --- | --- | --- | --- |
-| `GET` | `/` | Protected (Member) | List all projects the user belongs to with their role |
-| `POST` | `/` | Protected | Create project and assign creator as `project_owner` |
-| `GET` | `/:projectId` | Protected (Member) | Get project details and member list |
-| `PATCH` | `/:projectId` | Protected (`project_owner`) | Update `title`, `description`, `status`, or `dueDate` |
-| `DELETE` | `/:projectId` | Protected (`project_owner`) | Delete project (cascades memberships, invitations & tasks) |
-
-### Project Members (`/api/v1/projects`)
-| Method | Endpoint | Auth / Role | Description |
-| --- | --- | --- | --- |
-| `GET` | `/:projectId/members` | Protected (Member) | List project members ordered by join date |
-| `PATCH` | `/:projectId/members/:targetUserId/role` | Protected (`project_owner`) | Promote `member` to `project_admin` or demote to `member` |
-| `DELETE` | `/:projectId/members/:targetUserId` | Protected (`project_owner` / `project_admin`) | Remove member (`project_admin` can only remove `member`; owner cannot be removed) |
-
-### Project Invitations (`/api/v1`)
-| Method | Endpoint | Auth / Role | Description |
-| --- | --- | --- | --- |
-| `GET` | `/project-invitations/me` | Protected | List non-expired `pending` invitations for current user |
-| `POST` | `/projects/:projectId/invitations` | Protected (`project_owner` / `project_admin`) | Send 7-day project invitation |
-| `POST` | `/project-invitations/:invitationId/accept` | Protected (Recipient) | Accept invitation and join project as `member` |
-| `POST` | `/project-invitations/:invitationId/reject` | Protected (Recipient) | Reject invitation |
-
-### Tasks (`/api/v1`)
-| Method | Endpoint | Auth / Role | Description |
-| --- | --- | --- | --- |
-| `GET` | `/tasks/me` | Protected | List tasks assigned to current user across their projects |
-| `GET` | `/projects/:projectId/tasks` | Protected (Member) | List all tasks in a project (newest first) |
-| `GET` | `/projects/:projectId/tasks/:taskId` | Protected (Member) | Get task details |
-| `POST` | `/projects/:projectId/tasks` | Protected (`project_owner` / `project_admin`) | Create task (`assignedTo` must be a project member) |
-| `PATCH` | `/projects/:projectId/tasks/:taskId` | Protected (`project_owner` / `project_admin`) | Partial update (`null` clears `description`, `assignedTo`, `dueDate`) |
-| `DELETE` | `/projects/:projectId/tasks/:taskId` | Protected (`project_owner` / `project_admin`) | Delete task |
-
-### Dashboard (`/api/v1/dashboard`)
-| Method | Endpoint | Auth | Description |
-| --- | --- | --- | --- |
-| `GET` | `/` | Protected | Overview counts, 5 recent projects, and 5 recent assigned tasks |
-| `GET` | `/recent-projects` | Protected | 5 most recently created projects |
-| `GET` | `/recent-tasks` | Protected | 5 most recently updated assigned tasks |
-
-### Example Requests
-
-**Sign up** (`POST /api/v1/users/sign-up`):
-```json
-{
-  "username": "alice_dev",
-  "email": "alice@example.com",
-  "password": "Password@1"
-}
-```
-
-**Create task** (`POST /api/v1/projects/:projectId/tasks`):
-```json
-{
-  "title": "Set up CI pipeline",
-  "description": "Add lint and test workflow",
-  "priority": "high",
-  "assignedTo": "550e8400-e29b-41d4-a716-446655440000",
-  "dueDate": "2026-12-31T12:00:00.000Z"
-}
-```
+---
 
 ## Getting Started
 
-### 1. Install dependencies
+### 1. Backend Setup
 
 ```sh
 cd backend
 bun install
 ```
 
-### 2. Configure environment variables
-
-Create `backend/.env` (validated at startup by [env.ts](file:///home/sumit/Projects/Collabrix/backend/src/config/env.ts)):
+Create `backend/.env`:
 
 | Variable | Required | Default | Description |
 | --- | --- | --- | --- |
@@ -198,27 +102,50 @@ Create `backend/.env` (validated at startup by [env.ts](file:///home/sumit/Proje
 | `JWT_REFRESH_TOKEN_SECRET` | Yes | — | Secret for signing refresh JWTs |
 | `RESEND_API_KEY` | Yes | — | Resend API key |
 | `RESEND_VERIFY_EMAIL_TEMPLATE_ID` | Yes | — | Resend template ID for email verification |
-| `RESEND_RESET_PASSWORD_TEMPLATE_ID` | Optional | — | Resend template ID for password reset emails |
+| `RESEND_RESET_PASSWORD_TEMPLATE_ID` | Optional | — | Resend template ID for password reset |
 | `RESEND_INVITATION_TEMPLATE_ID` | Optional | — | Resend template ID for project invitations |
 | `RESEND_EMAIL_FROM` | Optional | `Collabrix <noreply@sumits.dev>` | Sender email address |
-| `PORT` | Optional | `3000` | HTTP server port (`1`–`65535`) |
-| `NODE_ENV` | Optional | `development` | `development`, `test`, or `production` (`secure` cookies enabled in `production`) |
-| `APP_URL` | Optional | `http://localhost:8080` | Base URL used in email links |
-| `CORS_ORIGIN` | Optional | `http://localhost:5173` | Allowed CORS origin(s), comma-separated; `credentials: true` is enabled |
+| `PORT` | Optional | `3000` | HTTP server port (e.g. `8080`) |
+| `NODE_ENV` | Optional | `development` | `development`, `test`, or `production` |
+| `APP_URL` | Optional | `http://localhost:8080` | Frontend/app base URL for email links |
+| `CORS_ORIGIN` | Optional | `http://localhost:5173` | Allowed CORS origin(s), comma-separated |
 
-### 3. Database setup
+Run migrations and start the backend:
 
 ```sh
-# Push schema directly (recommended for dev)
-bunx drizzle-kit push
-
-# Or generate and run SQL migrations
-bun run db:generate
 bun run db:migrate
+bun run dev
 ```
 
-### 4. Start the development server
+### 2. Frontend Setup
+
+```sh
+cd frontend
+bun install
+```
+
+Create `frontend/.env`:
+
+```env
+NEXT_PUBLIC_BACKEND_URL=http://localhost:8080
+NEXT_PUBLIC_API_URL=
+NEXT_PUBLIC_APP_URL=http://localhost:3000
+```
+
+Start the frontend dev server:
 
 ```sh
 bun run dev
+```
+
+---
+
+## Verification Commands
+
+```sh
+# Backend tests & typecheck
+cd backend && bun test && bunx tsc --noEmit
+
+# Frontend lint, typecheck & production build
+cd frontend && bun run lint && bunx tsc --noEmit && bun run build
 ```

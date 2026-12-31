@@ -5,7 +5,9 @@ import type {
 } from "@/schemas/project.schema";
 import type {
   ActivityFeedItem,
+  InsightsRange,
   ProjectDetails,
+  ProjectInsightsData,
   ProjectMemberDetail,
   ProjectTaskItem,
   UpdatableProjectRole,
@@ -32,6 +34,14 @@ export const projectService = {
     apiRequest<ActivityFeedItem[]>(`/api/v1/projects/${projectId}/activity`, {
       method: "GET",
     }),
+
+  getProjectInsights: (projectId: string, range: InsightsRange = "all") =>
+    apiRequest<ProjectInsightsData>(
+      `/api/v1/projects/${projectId}/insights?range=${range}`,
+      {
+        method: "GET",
+      }
+    ),
 
   getProjectMembers: (projectId: string) =>
     apiRequest<ProjectMemberDetail[]>(`/api/v1/projects/${projectId}/members`, {
@@ -73,28 +83,62 @@ export const projectService = {
       body: {
         title: payload.title,
         ...(payload.description ? { description: payload.description } : {}),
+        ...(payload.status ? { status: payload.status } : {}),
+        ...(payload.dueDate ? { dueDate: payload.dueDate } : {}),
       },
     }),
 
-  updateProject: (projectId: string, payload: UpdateProjectFormInput) =>
-    apiRequest<Omit<UserProjectItem, "role">>(`/api/v1/projects/${projectId}`, {
-      method: "PATCH",
-      body: {
-        title: payload.title,
-        description:
-          payload.description && payload.description.length > 0
-            ? payload.description
-            : null,
-        status: payload.status,
-        dueDate:
-          payload.dueDate && payload.dueDate.length > 0
-            ? payload.dueDate
-            : null,
-      },
-    }),
+  updateProject: (
+    projectId: string,
+    payload: Partial<UpdateProjectFormInput>
+  ) => {
+    const body: Record<string, unknown> = {};
+    if (payload.title !== undefined) body.title = payload.title;
+    if (payload.description !== undefined) {
+      body.description =
+        payload.description && payload.description.length > 0
+          ? payload.description
+          : null;
+    }
+    if (payload.status !== undefined) body.status = payload.status;
+    if (payload.dueDate !== undefined) {
+      body.dueDate =
+        payload.dueDate && payload.dueDate.length > 0
+          ? payload.dueDate
+          : null;
+    }
+
+    return apiRequest<Omit<UserProjectItem, "role">>(
+      `/api/v1/projects/${projectId}`,
+      {
+        method: "PATCH",
+        body,
+      }
+    );
+  },
 
   deleteProject: (projectId: string) =>
     apiRequest<{ id: string; title: string }>(`/api/v1/projects/${projectId}`, {
       method: "DELETE",
+    }),
+
+  getCalendarData: () =>
+    apiRequest<{
+      projects: Array<
+        Pick<UserProjectItem, "id" | "title" | "status" | "dueDate">
+      >;
+      tasks: Array<{
+        id: string;
+        projectId: string;
+        projectTitle: string;
+        title: string;
+        status: ProjectTaskItem["status"];
+        priority: ProjectTaskItem["priority"];
+        assignedTo: string | null;
+        assigneeUsername: string | null;
+        dueDate: string;
+      }>;
+    }>("/api/v1/calendar", {
+      method: "GET",
     }),
 };

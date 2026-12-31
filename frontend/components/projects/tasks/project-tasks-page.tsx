@@ -29,6 +29,7 @@ import { TaskList } from "@/components/projects/tasks/task-list";
 import { TaskSkeleton } from "@/components/projects/tasks/task-skeleton";
 import { TASK_STATUS_LABEL_MAP } from "@/components/projects/tasks/task-status-dropdown";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { SelectDropdown } from "@/components/ui/select-dropdown";
 import { useCurrentUser } from "@/hooks/use-auth";
 import { useProjectDetails, useProjectTasks } from "@/hooks/use-projects";
 import { useUpdateTaskStatus } from "@/hooks/use-tasks";
@@ -403,45 +404,54 @@ export function ProjectTasksPage() {
               })}
             </div>
 
-            <select
-              aria-label="Filter by priority"
-              value={priorityFilter}
-              onChange={(e) =>
-                setPriorityFilter(e.target.value as PriorityFilter)
-              }
-              className="h-8 rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
-            >
-              <option value="all">All Priorities</option>
-              <option value="high">High Priority</option>
-              <option value="medium">Medium Priority</option>
-              <option value="low">Low Priority</option>
-            </select>
+            <div className="w-36">
+              <SelectDropdown
+                ariaLabel="Filter by priority"
+                value={priorityFilter}
+                onChange={(val) => setPriorityFilter(val as PriorityFilter)}
+                className="h-8 rounded-lg border-border bg-card px-2.5 text-xs font-medium"
+                options={[
+                  { value: "all", label: "All Priorities" },
+                  { value: "high", label: "High Priority" },
+                  { value: "medium", label: "Medium Priority" },
+                  { value: "low", label: "Low Priority" },
+                ]}
+              />
+            </div>
 
-            <select
-              aria-label="Filter by assignee"
-              value={assigneeFilter}
-              onChange={(e) => setAssigneeFilter(e.target.value)}
-              className="h-8 rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
-            >
-              <option value="all">All Assignees</option>
-              <option value="unassigned">Unassigned</option>
-              {project.members.map((member) => (
-                <option key={member.userId} value={member.userId}>
-                  @{member.username}
-                </option>
-              ))}
-            </select>
+            <div className="w-36">
+              <SelectDropdown
+                ariaLabel="Filter by assignee"
+                value={assigneeFilter}
+                onChange={setAssigneeFilter}
+                className="h-8 rounded-lg border-border bg-card px-2.5 text-xs font-medium"
+                options={[
+                  { value: "all", label: "All Assignees" },
+                  { value: "unassigned", label: "Unassigned" },
+                  ...project.members.map((member) => ({
+                    value: member.userId,
+                    label: `@${member.username}`,
+                  })),
+                ]}
+              />
+            </div>
 
-            <select
-              aria-label="Sort tasks"
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as SortOption)}
-              className="h-8 rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
-            >
-              <option value="default">Sort: Default</option>
-              <option value="priority_desc">Sort: Priority (High → Low)</option>
-              <option value="due_date_asc">Sort: Due Date (Soonest)</option>
-            </select>
+            <div className="w-44">
+              <SelectDropdown
+                ariaLabel="Sort tasks"
+                value={sortBy}
+                onChange={(val) => setSortBy(val as SortOption)}
+                className="h-8 rounded-lg border-border bg-card px-2.5 text-xs font-medium"
+                options={[
+                  { value: "default", label: "Sort: Default" },
+                  {
+                    value: "priority_desc",
+                    label: "Sort: Priority (High → Low)",
+                  },
+                  { value: "due_date_asc", label: "Sort: Due Date (Soonest)" },
+                ]}
+              />
+            </div>
           </div>
         </div>
       </div>
@@ -533,6 +543,7 @@ export function ProjectTasksPage() {
             tasks={filteredTasks}
             members={project.members}
             canEdit={canCreate}
+            currentUserId={currentUser?.id}
             updatingTaskId={updatingTaskId}
             onStatusChange={(id, next) => void handleKanbanStatusChange(id, next)}
           />
@@ -541,6 +552,7 @@ export function ProjectTasksPage() {
             tasks={filteredTasks}
             members={project.members}
             canEdit={canCreate}
+            currentUserId={currentUser?.id}
             onStatusUpdated={(taskTitle, nextStatus) =>
               setStatusNotice({
                 tone: "success",
@@ -561,6 +573,7 @@ export function ProjectTasksPage() {
         <CreateTaskDialog
           projectId={project.id}
           projectTitle={project.title}
+          projectDueDate={project.dueDate}
           members={project.members}
           open={createOpen}
           onOpenChange={setCreateOpen}

@@ -49,6 +49,7 @@ export function useRealtimeUpdates(userId: string | null) {
     if (!userId) return;
 
     let cancelled = false;
+    let authStopped = false;
     let activeController: AbortController | null = null;
     let reconnectTimer: number | null = null;
     let watchdogTimer: number | null = null;
@@ -255,6 +256,9 @@ export function useRealtimeUpdates(userId: string | null) {
             queryClient.removeQueries({
               queryKey: projectInvitationsQueryKey(projectId),
             });
+            queryClient.removeQueries({
+              queryKey: ["projects", projectId, "insights"],
+            });
           }
           void queryClient.invalidateQueries({
             queryKey: USER_PROJECTS_QUERY_KEY,
@@ -307,13 +311,7 @@ export function useRealtimeUpdates(userId: string | null) {
               queryKey: projectInvitationsQueryKey(projectId),
             });
             void queryClient.invalidateQueries({
-              queryKey: ["projects", projectId, "insights"],
-            });
-            void queryClient.invalidateQueries({
               queryKey: projectDetailsQueryKey(projectId),
-            });
-            void queryClient.invalidateQueries({
-              queryKey: ["projects", projectId, "insights"],
             });
           }
           void queryClient.invalidateQueries({
@@ -325,7 +323,7 @@ export function useRealtimeUpdates(userId: string | null) {
     };
 
     const scheduleReconnect = () => {
-      if (cancelled) return;
+      if (cancelled || authStopped) return;
       const base = Math.min(1000 * 2 ** attempt, MAX_BACKOFF_MS);
       const jitter = Math.floor(Math.random() * 400);
       attempt += 1;
@@ -335,7 +333,7 @@ export function useRealtimeUpdates(userId: string | null) {
     };
 
     const connect = async () => {
-      if (cancelled) return;
+      if (cancelled || authStopped) return;
 
       activeController?.abort();
       const controller = new AbortController();
@@ -354,8 +352,8 @@ export function useRealtimeUpdates(userId: string | null) {
           const refreshed = await attemptTokenRefresh();
           if (refreshed && !cancelled) {
             void connect();
-          } else if (!cancelled) {
-            scheduleReconnect();
+          } else {
+            authStopped = true;
           }
           return;
         }
@@ -420,7 +418,7 @@ export function useRealtimeUpdates(userId: string | null) {
     };
 
     const handleOnline = () => {
-      if (cancelled) return;
+      if (cancelled || authStopped) return;
       if (reconnectTimer !== null) {
         window.clearTimeout(reconnectTimer);
         reconnectTimer = null;
@@ -430,7 +428,7 @@ export function useRealtimeUpdates(userId: string | null) {
     };
 
     const handleVisibilityChange = () => {
-      if (cancelled || document.visibilityState !== "visible") return;
+      if (cancelled || authStopped || document.visibilityState !== "visible") return;
       if (Date.now() - lastActivityAt > 20_000) {
         if (reconnectTimer !== null) {
           window.clearTimeout(reconnectTimer);

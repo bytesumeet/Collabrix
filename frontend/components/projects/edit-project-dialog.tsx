@@ -219,6 +219,7 @@ export function EditProjectDialog({
                     id="edit-project-due-date"
                     value={field.value ?? ""}
                     onChange={field.onChange}
+                    minDate={new Date().toISOString().slice(0, 10)}
                     disabled={busy}
                     invalid={Boolean(errors.dueDate)}
                     className="h-9"

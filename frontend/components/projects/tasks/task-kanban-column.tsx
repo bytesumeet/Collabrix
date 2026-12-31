@@ -15,6 +15,7 @@ interface TaskKanbanColumnProps {
   tasks: ProjectTaskItem[];
   members: ProjectMemberItem[];
   canEdit: boolean;
+  currentUserId?: string;
   updatingTaskId: string | null;
   onDragStart: (e: React.DragEvent<HTMLDivElement>, task: ProjectTaskItem) => void;
   onDropTask: (targetStatus: TaskStatus, taskId: string) => void;
@@ -27,6 +28,7 @@ export function TaskKanbanColumn({
   tasks,
   members,
   canEdit,
+  currentUserId,
   updatingTaskId,
   onDragStart,
   onDropTask,
@@ -38,8 +40,10 @@ export function TaskKanbanColumn({
     [members]
   );
 
+  const canAcceptDrops = canEdit || Boolean(currentUserId);
+
   const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
-    if (!canEdit) return;
+    if (!canAcceptDrops) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = "move";
     if (!isDragOver) {
@@ -56,7 +60,7 @@ export function TaskKanbanColumn({
   const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     setIsDragOver(false);
-    if (!canEdit) return;
+    if (!canAcceptDrops) return;
 
     const droppedTaskId = e.dataTransfer.getData("text/plain");
     if (droppedTaskId) {
@@ -109,7 +113,10 @@ export function TaskKanbanColumn({
               assigneeUsername={
                 task.assignedTo ? memberMap.get(task.assignedTo) : undefined
               }
-              canEdit={canEdit}
+              canEdit={
+                canEdit ||
+                (Boolean(currentUserId) && task.assignedTo === currentUserId)
+              }
               isUpdating={updatingTaskId === task.id}
               onDragStart={onDragStart}
               onStatusChange={onStatusChange}

@@ -497,6 +497,7 @@ export function TaskDetailsView() {
           <EditTaskDialog
             key={`${task.id}-${task.updatedAt}`}
             projectId={project.id}
+            projectDueDate={project.dueDate}
             task={task}
             members={project.members}
             latestSubmissionStatus={latestSubmissionStatus}

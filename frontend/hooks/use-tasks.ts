@@ -6,6 +6,8 @@ import {
   USER_PROJECTS_QUERY_KEY,
 } from "@/hooks/use-dashboard";
 import {
+  CALENDAR_QUERY_KEY,
+  projectActivityQueryKey,
   projectDetailsQueryKey,
   projectTasksQueryKey,
 } from "@/hooks/use-projects";
@@ -78,6 +80,9 @@ export function useCreateTask(projectId: string) {
           queryKey: projectTasksQueryKey(projectId),
         }),
         queryClient.invalidateQueries({
+          queryKey: projectActivityQueryKey(projectId),
+        }),
+        queryClient.invalidateQueries({
           queryKey: projectDetailsQueryKey(projectId),
         }),
         queryClient.invalidateQueries({
@@ -88,6 +93,9 @@ export function useCreateTask(projectId: string) {
         }),
         queryClient.invalidateQueries({
           queryKey: DASHBOARD_OVERVIEW_QUERY_KEY,
+        }),
+        queryClient.invalidateQueries({
+          queryKey: CALENDAR_QUERY_KEY,
         }),
       ]);
     },
@@ -112,6 +120,9 @@ export function useUpdateTask(projectId: string, taskId: string) {
           queryKey: projectTasksQueryKey(projectId),
         }),
         queryClient.invalidateQueries({
+          queryKey: projectActivityQueryKey(projectId),
+        }),
+        queryClient.invalidateQueries({
           queryKey: projectDetailsQueryKey(projectId),
         }),
         queryClient.invalidateQueries({
@@ -122,6 +133,9 @@ export function useUpdateTask(projectId: string, taskId: string) {
         }),
         queryClient.invalidateQueries({
           queryKey: DASHBOARD_OVERVIEW_QUERY_KEY,
+        }),
+        queryClient.invalidateQueries({
+          queryKey: CALENDAR_QUERY_KEY,
         }),
       ]);
     },
@@ -215,6 +229,9 @@ export function useUpdateTaskStatus(projectId: string) {
           queryKey: projectTaskSubmissionsQueryKey(projectId, taskId),
         }),
         queryClient.invalidateQueries({
+          queryKey: projectActivityQueryKey(projectId),
+        }),
+        queryClient.invalidateQueries({
           queryKey: projectDetailsQueryKey(projectId),
         }),
         queryClient.invalidateQueries({
@@ -225,6 +242,9 @@ export function useUpdateTaskStatus(projectId: string) {
         }),
         queryClient.invalidateQueries({
           queryKey: DASHBOARD_OVERVIEW_QUERY_KEY,
+        }),
+        queryClient.invalidateQueries({
+          queryKey: CALENDAR_QUERY_KEY,
         }),
       ]);
     },
@@ -245,6 +265,9 @@ export function useDeleteTask(projectId: string) {
           queryKey: projectTasksQueryKey(projectId),
         }),
         queryClient.invalidateQueries({
+          queryKey: projectActivityQueryKey(projectId),
+        }),
+        queryClient.invalidateQueries({
           queryKey: projectDetailsQueryKey(projectId),
         }),
         queryClient.invalidateQueries({
@@ -255,6 +278,9 @@ export function useDeleteTask(projectId: string) {
         }),
         queryClient.invalidateQueries({
           queryKey: DASHBOARD_OVERVIEW_QUERY_KEY,
+        }),
+        queryClient.invalidateQueries({
+          queryKey: CALENDAR_QUERY_KEY,
         }),
       ]);
     },
@@ -290,9 +316,6 @@ export function useCreateTaskComment(projectId: string, taskId: string) {
         queryClient.invalidateQueries({
           queryKey: projectDetailsQueryKey(projectId),
         }),
-        queryClient.invalidateQueries({
-          queryKey: USER_PROJECTS_QUERY_KEY,
-        }),
       ]);
     },
   });
@@ -317,9 +340,6 @@ export function useUpdateTaskComment(projectId: string, taskId: string) {
         queryClient.invalidateQueries({
           queryKey: projectDetailsQueryKey(projectId),
         }),
-        queryClient.invalidateQueries({
-          queryKey: USER_PROJECTS_QUERY_KEY,
-        }),
       ]);
     },
   });
@@ -338,9 +358,6 @@ export function useDeleteTaskComment(projectId: string, taskId: string) {
         }),
         queryClient.invalidateQueries({
           queryKey: projectDetailsQueryKey(projectId),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: USER_PROJECTS_QUERY_KEY,
         }),
       ]);
     },
@@ -377,37 +394,49 @@ export function useTaskSubmissions(
   });
 }
 
+async function invalidateSubmissionQueries(
+  queryClient: ReturnType<typeof useQueryClient>,
+  projectId: string,
+  taskId: string
+) {
+  await Promise.all([
+    queryClient.invalidateQueries({
+      queryKey: projectTaskSubmissionsQueryKey(projectId, taskId),
+    }),
+    queryClient.invalidateQueries({
+      queryKey: projectTaskActivityQueryKey(projectId, taskId),
+    }),
+    queryClient.invalidateQueries({
+      queryKey: projectActivityQueryKey(projectId),
+    }),
+    queryClient.invalidateQueries({
+      queryKey: projectTaskDetailQueryKey(projectId, taskId),
+    }),
+    queryClient.invalidateQueries({
+      queryKey: projectTasksQueryKey(projectId),
+    }),
+    queryClient.invalidateQueries({
+      queryKey: MY_TASKS_QUERY_KEY,
+    }),
+    queryClient.invalidateQueries({
+      queryKey: projectDetailsQueryKey(projectId),
+    }),
+    queryClient.invalidateQueries({
+      queryKey: USER_PROJECTS_QUERY_KEY,
+    }),
+    queryClient.invalidateQueries({
+      queryKey: DASHBOARD_OVERVIEW_QUERY_KEY,
+    }),
+  ]);
+}
+
 export function useCreateTaskSubmission(projectId: string, taskId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (payload: TaskSubmissionFormInput) =>
       taskService.createTaskSubmission(projectId, taskId, payload),
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: projectTaskSubmissionsQueryKey(projectId, taskId),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: projectTaskActivityQueryKey(projectId, taskId),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: projectTaskDetailQueryKey(projectId, taskId),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: projectTasksQueryKey(projectId),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: MY_TASKS_QUERY_KEY,
-        }),
-        queryClient.invalidateQueries({
-          queryKey: projectDetailsQueryKey(projectId),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: USER_PROJECTS_QUERY_KEY,
-        }),
-      ]);
-    },
+    onSuccess: () => invalidateSubmissionQueries(queryClient, projectId, taskId),
   });
 }
 
@@ -423,31 +452,7 @@ export function useResubmitTaskSubmission(projectId: string, taskId: string) {
       payload: TaskSubmissionFormInput;
     }) =>
       taskService.resubmitTaskSubmission(projectId, taskId, submissionId, payload),
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: projectTaskSubmissionsQueryKey(projectId, taskId),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: projectTaskActivityQueryKey(projectId, taskId),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: projectTaskDetailQueryKey(projectId, taskId),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: projectTasksQueryKey(projectId),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: MY_TASKS_QUERY_KEY,
-        }),
-        queryClient.invalidateQueries({
-          queryKey: projectDetailsQueryKey(projectId),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: USER_PROJECTS_QUERY_KEY,
-        }),
-      ]);
-    },
+    onSuccess: () => invalidateSubmissionQueries(queryClient, projectId, taskId),
   });
 }
 
@@ -463,31 +468,7 @@ export function useApproveTaskSubmission(projectId: string, taskId: string) {
       payload?: ApproveSubmissionFormInput;
     }) =>
       taskService.approveTaskSubmission(projectId, taskId, submissionId, payload),
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: projectTaskSubmissionsQueryKey(projectId, taskId),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: projectTaskActivityQueryKey(projectId, taskId),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: projectTaskDetailQueryKey(projectId, taskId),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: projectTasksQueryKey(projectId),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: MY_TASKS_QUERY_KEY,
-        }),
-        queryClient.invalidateQueries({
-          queryKey: projectDetailsQueryKey(projectId),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: USER_PROJECTS_QUERY_KEY,
-        }),
-      ]);
-    },
+    onSuccess: () => invalidateSubmissionQueries(queryClient, projectId, taskId),
   });
 }
 
@@ -511,30 +492,6 @@ export function useRequestChangesTaskSubmission(
         submissionId,
         payload
       ),
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: projectTaskSubmissionsQueryKey(projectId, taskId),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: projectTaskActivityQueryKey(projectId, taskId),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: projectTaskDetailQueryKey(projectId, taskId),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: projectTasksQueryKey(projectId),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: MY_TASKS_QUERY_KEY,
-        }),
-        queryClient.invalidateQueries({
-          queryKey: projectDetailsQueryKey(projectId),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: USER_PROJECTS_QUERY_KEY,
-        }),
-      ]);
-    },
+    onSuccess: () => invalidateSubmissionQueries(queryClient, projectId, taskId),
   });
 }

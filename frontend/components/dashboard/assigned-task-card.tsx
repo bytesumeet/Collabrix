@@ -6,7 +6,9 @@ import {
   RiCalendarLine,
   RiCheckboxBlankCircleLine,
   RiCheckboxCircleFill,
+  RiErrorWarningFill,
   RiFolder3Line,
+  RiProgress3Line,
 } from "@remixicon/react";
 import { SPRING_SNAPPY } from "@/components/landing/motion-primitives";
 import type {
@@ -46,12 +48,26 @@ interface AssignedTaskCardProps {
 export function AssignedTaskCard({ task }: AssignedTaskCardProps) {
   const formattedDueDate = formatDueDate(task.dueDate);
   const isCompleted = task.status === "completed";
+  const isInProgress = task.status === "in_progress";
+  const isOverdue =
+    !isCompleted &&
+    Boolean(
+      task.dueDate &&
+        task.dueDate.slice(0, 10) < new Date().toISOString().slice(0, 10)
+    );
 
   return (
     <motion.article
       whileHover={{ y: -1.5 }}
       transition={SPRING_SNAPPY}
-      className="group rounded-xl border border-border bg-background/60 transition-[border-color,box-shadow] duration-200 hover:border-primary/35 hover:shadow-2xs"
+      className={cn(
+        "group rounded-xl border bg-background/60 transition-[border-color,box-shadow] duration-200 hover:shadow-2xs",
+        isOverdue
+          ? "border-destructive/35 bg-destructive/[0.03] hover:border-destructive/55"
+          : isInProgress
+            ? "border-amber-500/25 hover:border-amber-500/45"
+            : "border-border hover:border-primary/40"
+      )}
     >
       <Link
         href={`/projects/${task.project.id}/tasks/${task.id}`}
@@ -61,6 +77,16 @@ export function AssignedTaskCard({ task }: AssignedTaskCardProps) {
           {isCompleted ? (
             <RiCheckboxCircleFill
               className="mt-0.5 size-4 shrink-0 text-primary sm:mt-0"
+              aria-hidden="true"
+            />
+          ) : isOverdue ? (
+            <RiErrorWarningFill
+              className="mt-0.5 size-4 shrink-0 text-destructive sm:mt-0"
+              aria-hidden="true"
+            />
+          ) : isInProgress ? (
+            <RiProgress3Line
+              className="mt-0.5 size-4 shrink-0 text-amber-500 dark:text-amber-400 sm:mt-0"
               aria-hidden="true"
             />
           ) : (
@@ -89,9 +115,17 @@ export function AssignedTaskCard({ task }: AssignedTaskCardProps) {
               {formattedDueDate && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span className="inline-flex items-center gap-1 font-mono text-[11px]">
+                  <span
+                    className={cn(
+                      "inline-flex items-center gap-1 font-mono text-[11px]",
+                      isOverdue && "font-medium text-destructive"
+                    )}
+                  >
                     <RiCalendarLine className="size-3.5" aria-hidden="true" />
-                    <span>Due {formattedDueDate}</span>
+                    <span>
+                      Due {formattedDueDate}
+                      {isOverdue ? " · Overdue" : ""}
+                    </span>
                   </span>
                 </>
               )}

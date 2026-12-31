@@ -20,6 +20,7 @@ export interface DashboardProjectItem {
   title: string;
   description: string | null;
   status: ProjectStatus;
+  dueDate?: string | null;
   role: ProjectRole;
   lastActivityAt?: string;
   createdAt: string;
@@ -137,6 +138,58 @@ export interface ProjectInvitationRecord {
   expiresAt: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export type InsightsRange = "7d" | "30d" | "all";
+
+export interface ProjectInsightsData {
+  range: InsightsRange;
+  overview: {
+    totalTasks: number;
+    completedTasks: number;
+    inProgressTasks: number;
+    todoTasks: number;
+    overdueTasks: number;
+    completionPercentage: number;
+  };
+  taskDistribution: {
+    totalInRange: number;
+    byStatus: Record<TaskStatus, number>;
+    byPriority: Record<TaskPriority, number>;
+    completedVsIncomplete: {
+      completed: number;
+      incomplete: number;
+    };
+  };
+  deadlines: {
+    overdue: number;
+    dueToday: number;
+    dueNext7Days: number;
+    upcomingTasks: Array<{
+      id: string;
+      title: string;
+      dueDate: string;
+      priority: TaskPriority;
+      status: TaskStatus;
+      assigneeUsername: string | null;
+    }>;
+  };
+  submissions: {
+    total: number;
+    pendingReview: number;
+    approved: number;
+    changesRequested: number;
+  };
+  teamWorkload: Array<{
+    userId: string;
+    username: string;
+    role: ProjectRole;
+    totalAssigned: number;
+    completed: number;
+    inProgress: number;
+    todo: number;
+    overdue: number;
+  }>;
 }
 
 export interface ProjectInvitationMutationResponse
@@ -260,13 +313,18 @@ export interface TaskSubmissionItem {
 export type NotificationType =
   | "project_invitation_received"
   | "project_member_added"
+  | "project_member_role_changed"
+  | "project_member_removed"
   | "task_assigned"
   | "task_assignment_changed"
   | "task_status_changed"
   | "task_comment_added"
   | "task_submission_received"
   | "task_submission_approved"
-  | "task_submission_changes_requested";
+  | "task_submission_changes_requested"
+  | "task_due_tomorrow"
+  | "task_due_today"
+  | "task_overdue";
 
 export interface NotificationItem {
   id: string;
