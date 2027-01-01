@@ -7,6 +7,7 @@ import {
   USER_PROJECTS_QUERY_KEY,
 } from "@/hooks/use-dashboard";
 import {
+  MY_INCOMING_INVITATIONS_QUERY_KEY,
   MY_PENDING_INVITATIONS_QUERY_KEY,
   projectInvitationsQueryKey,
 } from "@/hooks/use-invitations";
@@ -273,6 +274,9 @@ export function useRealtimeUpdates(userId: string | null) {
             queryKey: MY_PENDING_INVITATIONS_QUERY_KEY,
           });
           void queryClient.invalidateQueries({
+            queryKey: MY_INCOMING_INVITATIONS_QUERY_KEY,
+          });
+          void queryClient.invalidateQueries({
             queryKey: CALENDAR_QUERY_KEY,
           });
           break;
@@ -316,6 +320,9 @@ export function useRealtimeUpdates(userId: string | null) {
           }
           void queryClient.invalidateQueries({
             queryKey: MY_PENDING_INVITATIONS_QUERY_KEY,
+          });
+          void queryClient.invalidateQueries({
+            queryKey: MY_INCOMING_INVITATIONS_QUERY_KEY,
           });
           break;
         }

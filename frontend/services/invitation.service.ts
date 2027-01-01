@@ -2,6 +2,7 @@ import { apiRequest } from "@/lib/api-client";
 import type { CreateProjectInvitationFormInput } from "@/schemas/invitation.schema";
 import type {
   AcceptInvitationResponse,
+  IncomingInvitationFilter,
   MyPendingInvitationItem,
   ProjectInvitationMutationResponse,
   ProjectInvitationRecord,
@@ -45,10 +46,15 @@ export const invitationService = {
       }
     ),
 
-  getMyPendingInvitations: () =>
-    apiRequest<MyPendingInvitationItem[]>("/api/v1/project-invitations/me", {
-      method: "GET",
-    }),
+  getMyPendingInvitations: (status: IncomingInvitationFilter = "pending") => {
+    const query = status === "pending" ? "" : `?status=${status}`;
+    return apiRequest<MyPendingInvitationItem[]>(
+      `/api/v1/project-invitations/me${query}`,
+      {
+        method: "GET",
+      }
+    );
+  },
 
   acceptInvitation: (invitationId: string) =>
     apiRequest<AcceptInvitationResponse>(

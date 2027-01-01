@@ -17,6 +17,12 @@ export const MY_PENDING_INVITATIONS_QUERY_KEY = [
   "me",
 ] as const;
 
+export const MY_INCOMING_INVITATIONS_QUERY_KEY = [
+  "invitations",
+  "me",
+  "all",
+] as const;
+
 export const projectInvitationsQueryKey = (projectId: string) =>
   ["projects", projectId, "invitations"] as const;
 
@@ -24,7 +30,18 @@ export function useMyPendingInvitations(enabled = true) {
   return useQuery({
     queryKey: MY_PENDING_INVITATIONS_QUERY_KEY,
     queryFn: async () => {
-      const response = await invitationService.getMyPendingInvitations();
+      const response = await invitationService.getMyPendingInvitations("pending");
+      return response.data;
+    },
+    enabled,
+  });
+}
+
+export function useMyIncomingInvitations(enabled = true) {
+  return useQuery({
+    queryKey: MY_INCOMING_INVITATIONS_QUERY_KEY,
+    queryFn: async () => {
+      const response = await invitationService.getMyPendingInvitations("all");
       return response.data;
     },
     enabled,
@@ -119,6 +136,9 @@ export function useAcceptInvitation() {
         queryClient.invalidateQueries({
           queryKey: MY_PENDING_INVITATIONS_QUERY_KEY,
         }),
+        queryClient.invalidateQueries({
+          queryKey: MY_INCOMING_INVITATIONS_QUERY_KEY,
+        }),
         queryClient.invalidateQueries({ queryKey: USER_PROJECTS_QUERY_KEY }),
         queryClient.invalidateQueries({
           queryKey: DASHBOARD_OVERVIEW_QUERY_KEY,
@@ -141,9 +161,14 @@ export function useRejectInvitation() {
     mutationFn: (invitationId: string) =>
       invitationService.rejectInvitation(invitationId),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: MY_PENDING_INVITATIONS_QUERY_KEY,
-      });
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: MY_PENDING_INVITATIONS_QUERY_KEY,
+        }),
+        queryClient.invalidateQueries({
+          queryKey: MY_INCOMING_INVITATIONS_QUERY_KEY,
+        }),
+      ]);
     },
   });
 }

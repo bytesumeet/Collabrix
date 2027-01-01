@@ -131,10 +131,21 @@ export const rejectProjectInvitation = async (c: Context<AppEnv>) => {
 
 export const getMyPendingInvitations = async (c: Context<AppEnv>) => {
   const user = c.get("user");
-  const invitations = await getMyPendingInvitationsService(user.id);
+  const statusParam = c.req.query("status");
+  const statusFilter =
+    statusParam === "pending" ||
+    statusParam === "accepted" ||
+    statusParam === "rejected" ||
+    statusParam === "all"
+      ? statusParam
+      : "pending";
+  const invitations = await getMyPendingInvitationsService(
+    user.id,
+    statusFilter,
+  );
 
   return c.json(
-    new ApiResponse(STATUS_CODES.OK, "Pending invitations fetched successfully", invitations),
+    new ApiResponse(STATUS_CODES.OK, "Invitations fetched successfully", invitations),
     STATUS_CODES.OK,
   );
 };

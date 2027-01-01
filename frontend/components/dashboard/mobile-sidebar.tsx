@@ -10,6 +10,7 @@ import { EASE_OUT_EXPO } from "@/components/landing/motion-primitives";
 import { DASHBOARD_NAV_ITEMS } from "@/components/dashboard/sidebar";
 import { Button } from "@/components/ui/button";
 import { useUserProjects } from "@/hooks/use-dashboard";
+import { useMyPendingInvitations } from "@/hooks/use-invitations";
 import { cn } from "@/lib/utils";
 
 interface MobileSidebarProps {
@@ -20,6 +21,8 @@ interface MobileSidebarProps {
 export function MobileSidebar({ open, onClose }: MobileSidebarProps) {
   const pathname = usePathname();
   const { data: projects, isPending, isError } = useUserProjects(open);
+  const { data: pendingInvitations } = useMyPendingInvitations();
+  const pendingInvitationsCount = pendingInvitations?.length ?? 0;
 
   React.useEffect(() => {
     if (!open) return;
@@ -88,10 +91,14 @@ export function MobileSidebar({ open, onClose }: MobileSidebarProps) {
                     pathname.startsWith("/projects")) ||
                   (item.href === "/my-tasks" &&
                     pathname.startsWith("/my-tasks")) ||
+                  (item.href === "/invitations" &&
+                    pathname === "/invitations") ||
                   (item.href === "/calendar" &&
                     pathname.startsWith("/calendar")) ||
                   (item.href === "/settings" &&
                     pathname.startsWith("/settings"));
+                const showBadge =
+                  item.href === "/invitations" && pendingInvitationsCount > 0;
 
                 return (
                   <Link
@@ -106,7 +113,19 @@ export function MobileSidebar({ open, onClose }: MobileSidebarProps) {
                     )}
                   >
                     <Icon className="size-4 shrink-0" aria-hidden="true" />
-                    <span>{item.label}</span>
+                    <span className="flex min-w-0 flex-1 items-center justify-between gap-2">
+                      <span className="truncate">{item.label}</span>
+                      {showBadge && (
+                        <span
+                          aria-label={`${pendingInvitationsCount} pending invitations`}
+                          className="inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 py-0.5 font-mono text-[10px] leading-none font-semibold text-primary-foreground"
+                        >
+                          {pendingInvitationsCount > 99
+                            ? "99+"
+                            : pendingInvitationsCount}
+                        </span>
+                      )}
+                    </span>
                   </Link>
                 );
               })}

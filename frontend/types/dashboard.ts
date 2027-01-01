@@ -216,18 +216,28 @@ export interface ProjectSentInvitationItem {
   };
 }
 
+export type IncomingInvitationFilter =
+  | "pending"
+  | "accepted"
+  | "rejected"
+  | "all";
+
 export interface MyPendingInvitationItem {
   id: string;
+  role?: ProjectRole;
   status: InvitationStatus;
   createdAt: string;
+  updatedAt?: string;
   expiresAt: string;
   project: {
     id: string;
     title: string;
+    description?: string | null;
   };
   invitedBy: {
     id: string;
     username: string;
+    email?: string;
   };
 }
 

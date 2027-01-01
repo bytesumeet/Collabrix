@@ -6,6 +6,7 @@ import { projectMembersTable } from "../../db/schema/projectMember.schema";
 import { projectInvitationsTable } from "../../db/schema/projectInvitation.schema";
 import { usersTable } from "../../db/schema/user.schema";
 import {
+  INVITATION_REINVITE_COOLDOWN_MS,
   INVITATION_STATUS,
   NOTIFICATION_TYPE,
   PROJECT_INVITATION_TTL_MS,
@@ -310,6 +311,8 @@ export async function resendProjectInvitationService(
       projectId: projectInvitationsTable.projectId,
       invitedUserId: projectInvitationsTable.invitedUserId,
       status: projectInvitationsTable.status,
+      createdAt: projectInvitationsTable.createdAt,
+      updatedAt: projectInvitationsTable.updatedAt,
     })
     .from(projectInvitationsTable)
     .where(
@@ -328,6 +331,25 @@ export async function resendProjectInvitationService(
     throw new ApiError(
       STATUS_CODES.BAD_REQUEST,
       `Cannot resend an invitation that is ${existing.status}`,
+    );
+  }
+
+  const lastSentAt = existing.updatedAt ?? existing.createdAt;
+  const elapsedMs = Date.now() - new Date(lastSentAt).getTime();
+  if (elapsedMs < INVITATION_REINVITE_COOLDOWN_MS) {
+    const remainingMs = INVITATION_REINVITE_COOLDOWN_MS - elapsedMs;
+    const remainingHours = Math.floor(remainingMs / (60 * 60 * 1000));
+    const remainingMinutes = Math.max(
+      1,
+      Math.ceil(remainingMs / (60 * 1000)),
+    );
+    const waitText =
+      remainingHours >= 1
+        ? `${remainingHours} hour${remainingHours === 1 ? "" : "s"}`
+        : `${remainingMinutes} minute${remainingMinutes === 1 ? "" : "s"}`;
+    throw new ApiError(
+      STATUS_CODES.TOO_MANY_REQUESTS,
+      `You can reinvite this user in ${waitText} (1 reinvite email per 24 hours).`,
     );
   }
 
@@ -747,6 +769,11 @@ export async function acceptProjectInvitationService(
     invitationId: result.invitation.id,
     status: result.invitation.status,
   });
+  void realtimeHub.emitToUser(userId, "invitation:updated", {
+    projectId: invitation.projectId,
+    invitationId: result.invitation.id,
+    status: result.invitation.status,
+  });
 
   return {
     invitation: result.invitation,
@@ -845,32 +872,67 @@ export async function rejectProjectInvitationService(
   return updatedInvitation;
 }
 
-export async function getMyPendingInvitationsService(userId: string) {
+export type IncomingInvitationFilter =
+  | "pending"
+  | "accepted"
+  | "rejected"
+  | "all";
+
+export async function getMyPendingInvitationsService(
+  userId: string,
+  statusFilter: IncomingInvitationFilter = "pending",
+) {
+  const now = new Date();
+  const baseConditions = [eq(projectInvitationsTable.invitedUserId, userId)];
+
+  if (statusFilter === "pending") {
+    baseConditions.push(
+      eq(projectInvitationsTable.status, INVITATION_STATUS.PENDING),
+      gt(projectInvitationsTable.expiresAt, now),
+    );
+  } else if (statusFilter === "accepted") {
+    baseConditions.push(
+      eq(projectInvitationsTable.status, INVITATION_STATUS.ACCEPTED),
+    );
+  } else if (statusFilter === "rejected") {
+    baseConditions.push(
+      eq(projectInvitationsTable.status, INVITATION_STATUS.REJECTED),
+    );
+  } else {
+    baseConditions.push(
+      or(
+        and(
+          eq(projectInvitationsTable.status, INVITATION_STATUS.PENDING),
+          gt(projectInvitationsTable.expiresAt, now),
+        ),
+        eq(projectInvitationsTable.status, INVITATION_STATUS.ACCEPTED),
+        eq(projectInvitationsTable.status, INVITATION_STATUS.REJECTED),
+      )!,
+    );
+  }
+
   return db
     .select({
       id: projectInvitationsTable.id,
       role: projectInvitationsTable.role,
       status: projectInvitationsTable.status,
       createdAt: projectInvitationsTable.createdAt,
+      updatedAt: projectInvitationsTable.updatedAt,
       expiresAt: projectInvitationsTable.expiresAt,
       project: {
         id: projectsTable.id,
         title: projectsTable.title,
+        description: projectsTable.description,
       },
       invitedBy: {
         id: usersTable.id,
         username: usersTable.username,
+        email: usersTable.email,
       },
     })
     .from(projectInvitationsTable)
     .innerJoin(projectsTable, eq(projectInvitationsTable.projectId, projectsTable.id))
     .innerJoin(usersTable, eq(projectInvitationsTable.invitedBy, usersTable.id))
-    .where(
-      and(
-        eq(projectInvitationsTable.invitedUserId, userId),
-        eq(projectInvitationsTable.status, INVITATION_STATUS.PENDING),
-        gt(projectInvitationsTable.expiresAt, new Date()),
-      ),
-    )
+    .where(and(...baseConditions))
     .orderBy(desc(projectInvitationsTable.createdAt));
 }

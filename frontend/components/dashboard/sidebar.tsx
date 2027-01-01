@@ -7,6 +7,7 @@ import {
   RiCalendarLine,
   RiDashboardLine,
   RiFolder3Line,
+  RiMailLine,
   RiSettings3Line,
   RiTaskLine,
 } from "@remixicon/react";
@@ -16,12 +17,14 @@ import {
   SPRING_SNAPPY,
 } from "@/components/landing/motion-primitives";
 import { useUserProjects } from "@/hooks/use-dashboard";
+import { useMyPendingInvitations } from "@/hooks/use-invitations";
 import { cn } from "@/lib/utils";
 
 export const DASHBOARD_NAV_ITEMS = [
   { label: "Overview", href: "/dashboard", icon: RiDashboardLine },
   { label: "My Projects", href: "/projects", icon: RiFolder3Line },
   { label: "My Tasks", href: "/my-tasks", icon: RiTaskLine },
+  { label: "Invitations", href: "/invitations", icon: RiMailLine },
   { label: "Calendar", href: "/calendar", icon: RiCalendarLine },
   { label: "Settings", href: "/settings", icon: RiSettings3Line },
 ] as const;
@@ -33,6 +36,8 @@ interface DashboardSidebarProps {
 export function DashboardSidebar({ collapsed }: DashboardSidebarProps) {
   const pathname = usePathname();
   const { data: projects, isPending, isError } = useUserProjects();
+  const { data: pendingInvitations } = useMyPendingInvitations();
+  const pendingInvitationsCount = pendingInvitations?.length ?? 0;
 
   return (
     <motion.aside
@@ -69,14 +74,23 @@ export function DashboardSidebar({ collapsed }: DashboardSidebarProps) {
             (item.href === "/dashboard" && pathname === "/dashboard") ||
             (item.href === "/projects" && pathname.startsWith("/projects")) ||
             (item.href === "/my-tasks" && pathname.startsWith("/my-tasks")) ||
+            (item.href === "/invitations" && pathname === "/invitations") ||
             (item.href === "/calendar" && pathname.startsWith("/calendar")) ||
             (item.href === "/settings" && pathname.startsWith("/settings"));
+          const showBadge =
+            item.href === "/invitations" && pendingInvitationsCount > 0;
 
           return (
             <Link
               key={item.label}
               href={item.href}
-              title={collapsed ? item.label : undefined}
+              title={
+                collapsed
+                  ? showBadge
+                    ? `${item.label} (${pendingInvitationsCount})`
+                    : item.label
+                  : undefined
+              }
               className={cn(
                 "group relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 collapsed && "justify-center px-0",
@@ -100,7 +114,25 @@ export function DashboardSidebar({ collapsed }: DashboardSidebarProps) {
                 aria-hidden="true"
               />
               {!collapsed && (
-                <span className="relative z-10 truncate">{item.label}</span>
+                <span className="relative z-10 flex min-w-0 flex-1 items-center justify-between gap-2">
+                  <span className="truncate">{item.label}</span>
+                  {showBadge && (
+                    <span
+                      aria-label={`${pendingInvitationsCount} pending invitations`}
+                      className="inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 py-0.5 font-mono text-[10px] leading-none font-semibold text-primary-foreground"
+                    >
+                      {pendingInvitationsCount > 99
+                        ? "99+"
+                        : pendingInvitationsCount}
+                    </span>
+                  )}
+                </span>
+              )}
+              {collapsed && showBadge && (
+                <span
+                  aria-label={`${pendingInvitationsCount} pending invitations`}
+                  className="absolute top-1 right-2 z-20 flex size-2 rounded-full bg-primary ring-2 ring-card"
+                />
               )}
             </Link>
           );

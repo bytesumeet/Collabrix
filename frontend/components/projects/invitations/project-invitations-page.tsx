@@ -24,14 +24,12 @@ import { ProjectHeader } from "@/components/projects/project-header";
 import { ProjectNavigation } from "@/components/projects/project-navigation";
 import { ProjectRoleBadge } from "@/components/projects/members/project-role-badge";
 import { InvitationEmptyState } from "@/components/projects/invitations/invitation-empty-state";
-import { InvitationList } from "@/components/projects/invitations/invitation-list";
 import { InvitationSkeleton } from "@/components/projects/invitations/invitation-skeleton";
 import { InvitationStatusBadge } from "@/components/projects/invitations/invitation-status-badge";
 import { InviteMemberDialog } from "@/components/projects/invitations/invite-member-dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useCurrentUser } from "@/hooks/use-auth";
 import {
-  useMyPendingInvitations,
   useProjectInvitations,
   useResendProjectInvitation,
   useRevokeProjectInvitation,
@@ -39,6 +37,8 @@ import {
 import { useProjectDetails } from "@/hooks/use-projects";
 import { ApiClientError } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
+
+const REINVITE_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 
 function formatDate(value: string): string {
   const parsed = new Date(value);
@@ -48,6 +48,24 @@ function formatDate(value: string): string {
     day: "numeric",
     year: "numeric",
   }).format(parsed);
+}
+
+function getReinviteCooldownLabel(
+  updatedAt: string,
+  createdAt: string,
+  nowMs: number
+): string | null {
+  const lastSent = new Date(updatedAt || createdAt).getTime();
+  if (Number.isNaN(lastSent)) return null;
+  const remainingMs = REINVITE_COOLDOWN_MS - (nowMs - lastSent);
+  if (remainingMs <= 0) return null;
+
+  const remainingHours = Math.floor(remainingMs / (60 * 60 * 1000));
+  if (remainingHours >= 1) {
+    return `${remainingHours}h left`;
+  }
+  const remainingMinutes = Math.max(1, Math.ceil(remainingMs / (60 * 1000)));
+  return `${remainingMinutes}m left`;
 }
 
 interface StatusNotice {
@@ -75,7 +93,6 @@ export function ProjectInvitationsPage() {
     projectId,
     projectQuery.isSuccess && canInvite
   );
-  const myInvitationsQuery = useMyPendingInvitations(projectQuery.isSuccess);
   const resendMutation = useResendProjectInvitation(projectId ?? "");
   const revokeMutation = useRevokeProjectInvitation(projectId ?? "");
 
@@ -86,6 +103,14 @@ export function ProjectInvitationsPage() {
   const [activeActionId, setActiveActionId] = React.useState<string | null>(
     null
   );
+  const [nowMs, setNowMs] = React.useState(() => Date.now());
+
+  React.useEffect(() => {
+    const timer = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 60 * 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   React.useEffect(() => {
     if (
@@ -307,174 +332,280 @@ export function ProjectInvitationsPage() {
         )}
       </AnimatePresence>
 
-      {/* Sent Project Invitations (Owner/Admin) */}
-      {canInvite && (
-        <section className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="font-heading text-base font-semibold text-foreground">
-              Sent Project Invitations
-            </h3>
-            {projectInvitationsQuery.data && (
-              <span className="font-mono text-xs text-muted-foreground">
-                {projectInvitationsQuery.data.length} total
-              </span>
-            )}
-          </div>
+      {/* Pending & Sent Project Invitations (Owner/Admin) */}
+      {canInvite ? (
+        <>
+          {/* Pending Project Invitations */}
+          <section className="space-y-4">
+            {(() => {
+              const pendingInvitations = (
+                projectInvitationsQuery.data ?? []
+              ).filter((inv) => inv.status === "pending");
 
-          {projectInvitationsQuery.isPending ? (
-            <InvitationSkeleton rows={2} />
-          ) : projectInvitationsQuery.isError ? (
-            <div
-              role="alert"
-              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-xs text-destructive"
-            >
-              <div className="flex items-center gap-2">
-                <RiAlertLine className="size-4 shrink-0" aria-hidden="true" />
-                <span>Unable to load project invitations.</span>
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                onClick={() => void projectInvitationsQuery.refetch()}
-              >
-                Retry
-              </Button>
-            </div>
-          ) : projectInvitationsQuery.data.length === 0 ? (
-            <InvitationEmptyState
-              title="No invitations sent yet"
-              description="Send an invitation to bring registered Collabrix teammates into this project."
-              action={
-                <Button
-                  type="button"
-                  size="default"
-                  onClick={() => setInviteOpen(true)}
-                  className="gap-2"
-                >
-                  <RiUserAddLine className="size-4" aria-hidden="true" />
-                  <span>Invite Members</span>
-                </Button>
-              }
-            />
-          ) : (
-            <div className="space-y-3">
-              {projectInvitationsQuery.data.map((inv) => {
-                const isActioning = activeActionId === inv.id;
-                const isPending = inv.status === "pending";
-
-                return (
-                  <div
-                    key={inv.id}
-                    className="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-card p-5 shadow-2xs sm:flex-row sm:items-center"
-                  >
-                    <div className="min-w-0 space-y-1.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="truncate text-sm font-medium text-foreground">
-                          {inv.invitedUser.email}
-                        </span>
-                        <span className="font-mono text-xs text-muted-foreground">
-                          (@{inv.invitedUser.username})
-                        </span>
-                        <ProjectRoleBadge role={inv.role} />
-                        <InvitationStatusBadge status={inv.status} />
-                      </div>
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] text-muted-foreground">
-                        <span className="inline-flex items-center gap-1">
-                          <RiCalendarLine
-                            className="size-3.5"
-                            aria-hidden="true"
-                          />
-                          <span>Sent {formatDate(inv.createdAt)}</span>
-                        </span>
-                        <span className="inline-flex items-center gap-1">
-                          <RiTimeLine
-                            className="size-3.5"
-                            aria-hidden="true"
-                          />
-                          <span>Expires {formatDate(inv.expiresAt)}</span>
-                        </span>
-                      </div>
-                    </div>
-
-                    {isPending && (
-                      <div className="flex shrink-0 items-center gap-2">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={isActioning}
-                          onClick={() =>
-                            void handleResend(inv.id, inv.invitedUser.email)
-                          }
-                          className="gap-1.5 text-xs"
-                        >
-                          {isActioning && resendMutation.isPending ? (
-                            <RiLoader4Line className="size-3.5 animate-spin" />
-                          ) : (
-                            <RiMailSendLine className="size-3.5" />
-                          )}
-                          <span>Resend</span>
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          disabled={isActioning}
-                          onClick={() =>
-                            void handleRevoke(inv.id, inv.invitedUser.email)
-                          }
-                          className="gap-1.5 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
-                        >
-                          {isActioning && revokeMutation.isPending ? (
-                            <RiLoader4Line className="size-3.5 animate-spin" />
-                          ) : (
-                            <RiCloseCircleLine className="size-3.5" />
-                          )}
-                          <span>Revoke</span>
-                        </Button>
-                      </div>
+              return (
+                <>
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-heading text-base font-semibold text-foreground">
+                      Pending Project Invitations
+                    </h3>
+                    {projectInvitationsQuery.data && (
+                      <span className="font-mono text-xs text-muted-foreground">
+                        {pendingInvitations.length} pending
+                      </span>
                     )}
                   </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
+
+                  {projectInvitationsQuery.isPending ? (
+                    <InvitationSkeleton rows={2} />
+                  ) : projectInvitationsQuery.isError ? (
+                    <div
+                      role="alert"
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-xs text-destructive"
+                    >
+                      <div className="flex items-center gap-2">
+                        <RiAlertLine
+                          className="size-4 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>Unable to load pending project invitations.</span>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        onClick={() => void projectInvitationsQuery.refetch()}
+                      >
+                        Retry
+                      </Button>
+                    </div>
+                  ) : pendingInvitations.length === 0 ? (
+                    <InvitationEmptyState
+                      title="No pending project invitations"
+                      description="Pending invitations awaiting a response for this project will appear here."
+                      action={
+                        <Button
+                          type="button"
+                          size="default"
+                          onClick={() => setInviteOpen(true)}
+                          className="gap-2"
+                        >
+                          <RiUserAddLine
+                            className="size-4"
+                            aria-hidden="true"
+                          />
+                          <span>Invite Members</span>
+                        </Button>
+                      }
+                    />
+                  ) : (
+                    <div className="space-y-3">
+                      {pendingInvitations.map((inv) => {
+                        const isActioning = activeActionId === inv.id;
+                        const cooldownLabel = getReinviteCooldownLabel(
+                          inv.updatedAt,
+                          inv.createdAt,
+                          nowMs
+                        );
+                        const isReinviteDisabled =
+                          isActioning || Boolean(cooldownLabel);
+
+                        return (
+                          <div
+                            key={inv.id}
+                            className="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-card p-5 shadow-2xs sm:flex-row sm:items-center"
+                          >
+                            <div className="min-w-0 space-y-1.5">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="truncate text-sm font-medium text-foreground">
+                                  {inv.invitedUser.email}
+                                </span>
+                                <span className="font-mono text-xs text-muted-foreground">
+                                  (@{inv.invitedUser.username})
+                                </span>
+                                <ProjectRoleBadge role={inv.role} />
+                                <InvitationStatusBadge status={inv.status} />
+                              </div>
+                              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] text-muted-foreground">
+                                <span className="inline-flex items-center gap-1">
+                                  <RiCalendarLine
+                                    className="size-3.5"
+                                    aria-hidden="true"
+                                  />
+                                  <span>Sent {formatDate(inv.createdAt)}</span>
+                                </span>
+                                <span className="inline-flex items-center gap-1">
+                                  <RiTimeLine
+                                    className="size-3.5"
+                                    aria-hidden="true"
+                                  />
+                                  <span>
+                                    Expires {formatDate(inv.expiresAt)}
+                                  </span>
+                                </span>
+                              </div>
+                            </div>
+
+                            <div className="flex shrink-0 items-center gap-2">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                disabled={isReinviteDisabled}
+                                title={
+                                  cooldownLabel
+                                    ? `You can send 1 reinvite email every 24 hours (${cooldownLabel}).`
+                                    : "Send another invitation email"
+                                }
+                                onClick={() =>
+                                  void handleResend(
+                                    inv.id,
+                                    inv.invitedUser.email
+                                  )
+                                }
+                                className="gap-1.5 text-xs"
+                              >
+                                {isActioning && resendMutation.isPending ? (
+                                  <RiLoader4Line className="size-3.5 animate-spin" />
+                                ) : (
+                                  <RiMailSendLine className="size-3.5" />
+                                )}
+                                <span>
+                                  {cooldownLabel
+                                    ? `Reinvite (${cooldownLabel})`
+                                    : "Reinvite"}
+                                </span>
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                disabled={isActioning}
+                                onClick={() =>
+                                  void handleRevoke(
+                                    inv.id,
+                                    inv.invitedUser.email
+                                  )
+                                }
+                                className="gap-1.5 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
+                              >
+                                {isActioning && revokeMutation.isPending ? (
+                                  <RiLoader4Line className="size-3.5 animate-spin" />
+                                ) : (
+                                  <RiCloseCircleLine className="size-3.5" />
+                                )}
+                                <span>Revoke</span>
+                              </Button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </>
+              );
+            })()}
+          </section>
+
+          {/* Sent Project Invitations (Accepted & Rejected only) */}
+          <section className="space-y-4">
+            {(() => {
+              const respondedInvitations = (
+                projectInvitationsQuery.data ?? []
+              ).filter(
+                (inv) => inv.status === "accepted" || inv.status === "rejected"
+              );
+
+              return (
+                <>
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-heading text-base font-semibold text-foreground">
+                      Sent Project Invitations
+                    </h3>
+                    {projectInvitationsQuery.data && (
+                      <span className="font-mono text-xs text-muted-foreground">
+                        {respondedInvitations.length} total
+                      </span>
+                    )}
+                  </div>
+
+                  {projectInvitationsQuery.isPending ? (
+                    <InvitationSkeleton rows={2} />
+                  ) : projectInvitationsQuery.isError ? (
+                    <div
+                      role="alert"
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-xs text-destructive"
+                    >
+                      <div className="flex items-center gap-2">
+                        <RiAlertLine
+                          className="size-4 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>Unable to load project invitations.</span>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        onClick={() => void projectInvitationsQuery.refetch()}
+                      >
+                        Retry
+                      </Button>
+                    </div>
+                  ) : respondedInvitations.length === 0 ? (
+                    <InvitationEmptyState
+                      title="No accepted or rejected invitations yet"
+                      description="Once invited teammates accept or decline their invitations, they will appear here."
+                    />
+                  ) : (
+                    <div className="space-y-3">
+                      {respondedInvitations.map((inv) => (
+                        <div
+                          key={inv.id}
+                          className="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-card p-5 shadow-2xs sm:flex-row sm:items-center"
+                        >
+                          <div className="min-w-0 space-y-1.5">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="truncate text-sm font-medium text-foreground">
+                                {inv.invitedUser.email}
+                              </span>
+                              <span className="font-mono text-xs text-muted-foreground">
+                                (@{inv.invitedUser.username})
+                              </span>
+                              <ProjectRoleBadge role={inv.role} />
+                              <InvitationStatusBadge status={inv.status} />
+                            </div>
+                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] text-muted-foreground">
+                              <span className="inline-flex items-center gap-1">
+                                <RiCalendarLine
+                                  className="size-3.5"
+                                  aria-hidden="true"
+                                />
+                                <span>Sent {formatDate(inv.createdAt)}</span>
+                              </span>
+                              <span className="inline-flex items-center gap-1">
+                                <RiTimeLine
+                                  className="size-3.5"
+                                  aria-hidden="true"
+                                />
+                                <span>Expires {formatDate(inv.expiresAt)}</span>
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </>
+              );
+            })()}
+          </section>
+        </>
+      ) : (
+        <InvitationEmptyState
+          title="Restricted access"
+          description="Only Project Owners and Admins can view and manage invitations for this project."
+        />
       )}
-
-      {/* Current User's Pending Invitations */}
-      <section className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h3 className="font-heading text-base font-semibold text-foreground">
-            Your Pending Invitations
-          </h3>
-          {myInvitationsQuery.data && (
-            <span className="font-mono text-xs text-muted-foreground">
-              {myInvitationsQuery.data.length} pending
-            </span>
-          )}
-        </div>
-
-        {myInvitationsQuery.isPending ? (
-          <InvitationSkeleton rows={2} />
-        ) : myInvitationsQuery.isError ? (
-          <div
-            role="alert"
-            className="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-xs text-destructive"
-          >
-            <RiAlertLine className="size-4 shrink-0" aria-hidden="true" />
-            <span>Unable to load your pending invitations.</span>
-          </div>
-        ) : myInvitationsQuery.data.length === 0 ? (
-          <InvitationEmptyState
-            title="No pending invitations for you"
-            description="When teammates invite you to other Collabrix projects, they will appear here."
-          />
-        ) : (
-          <InvitationList invitations={myInvitationsQuery.data} />
-        )}
-      </section>
 
       <InviteMemberDialog
         projectId={project.id}

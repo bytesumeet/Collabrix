@@ -8,6 +8,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   dashboard: "Overview",
   projects: "My Projects",
   "my-tasks": "My Tasks",
+  invitations: "Invitations",
   calendar: "Calendar",
   notifications: "Notifications",
   tasks: "Tasks",

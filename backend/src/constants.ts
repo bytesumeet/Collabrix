@@ -178,6 +178,7 @@ export const REFRESH_TOKEN_TTL_SECONDS = 60 * 60 * 24 * 90;
 export const EMAIL_VERIFICATION_TTL_MS = 15 * 60 * 1000;
 export const FORGOT_PASSWORD_TTL_MS = 15 * 60 * 1000;
 export const PROJECT_INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+export const INVITATION_REINVITE_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 
 export type EmailType = keyof typeof EMAIL_TEMPLATE_ID;
 
