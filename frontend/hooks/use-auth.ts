@@ -79,6 +79,9 @@ export function useVerifyEmail(token: string | null) {
     queryFn: () => authService.verifyEmail(token!),
     enabled: Boolean(token),
     retry: false,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 }
 

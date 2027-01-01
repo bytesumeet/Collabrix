@@ -81,7 +81,7 @@ async function sendVerificationEmail(
     type: "VERIFY",
     variables: {
       USERNAME: user.username,
-      VERIFICATION_URL: `${APP_URL}/api/v1/users/verify-email/${unHashedToken}`,
+      VERIFICATION_URL: `${APP_URL}/verify-email/${unHashedToken}`,
       EXPIRES_IN: "15 minutes",
     },
   });
@@ -402,7 +402,7 @@ export async function forgotPasswordService({ email }: ForgotPasswordInput) {
     type: "RESET_PASSWORD",
     variables: {
       USERNAME: user.username,
-      RESET_URL: `${APP_URL}/api/v1/users/reset-password/${unHashedToken}`,
+      RESET_URL: `${APP_URL}/reset-password/${unHashedToken}`,
       EXPIRES_IN: "15 minutes",
     },
   });

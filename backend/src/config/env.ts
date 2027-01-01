@@ -11,9 +11,10 @@ const envSchema = z.object({
   JWT_ACCESS_TOKEN_SECRET: z.string().min(1, "JWT_ACCESS_TOKEN_SECRET is required"),
   JWT_REFRESH_TOKEN_SECRET: z.string().min(1, "JWT_REFRESH_TOKEN_SECRET is required"),
   RESEND_API_KEY: z.string().min(1, "RESEND_API_KEY is required"),
-  RESEND_VERIFY_EMAIL_TEMPLATE_ID: z
-    .string()
-    .min(1, "RESEND_VERIFY_EMAIL_TEMPLATE_ID is required"),
+  RESEND_VERIFY_EMAIL_TEMPLATE_ID: z.preprocess(
+    emptyToUndefined,
+    z.string().min(1).optional(),
+  ),
   RESEND_RESET_PASSWORD_TEMPLATE_ID: z.preprocess(
     emptyToUndefined,
     z.string().min(1).optional(),
@@ -32,7 +33,10 @@ const envSchema = z.object({
   ),
   APP_URL: z.preprocess(
     emptyToUndefined,
-    z.url("APP_URL must be a valid URL").default("http://localhost:8080"),
+    z
+      .url("APP_URL must be a valid URL")
+      .default("http://localhost:3000")
+      .transform((val) => val.replace(/\/+$/, "")),
   ),
   CORS_ORIGIN: z.preprocess(
     emptyToUndefined,

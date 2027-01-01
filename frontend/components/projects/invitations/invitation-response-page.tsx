@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
   RiAlertLine,
   RiArrowRightLine,
@@ -36,9 +36,13 @@ function formatDate(value: string): string {
 
 export function InvitationResponsePage() {
   const params = useParams<{ invitationId: string }>();
+  const searchParams = useSearchParams();
   const router = useRouter();
   const rawId =
     typeof params?.invitationId === "string" ? params.invitationId : null;
+  const rawAction = searchParams.get("action");
+  const emailAction =
+    rawAction === "accept" || rawAction === "reject" ? rawAction : null;
 
   const validInvitationId = React.useMemo(() => {
     if (!rawId) return null;
@@ -69,9 +73,12 @@ export function InvitationResponsePage() {
 
   React.useEffect(() => {
     if (!authPending && (authError || !currentUser) && rawId) {
-      router.replace(`/sign-in?next=${encodeURIComponent(`/invitations/${rawId}`)}`);
+      const target = emailAction
+        ? `/invitations/${rawId}?action=${emailAction}`
+        : `/invitations/${rawId}`;
+      router.replace(`/sign-in?next=${encodeURIComponent(target)}`);
     }
-  }, [authPending, authError, currentUser, rawId, router]);
+  }, [authPending, authError, currentUser, rawId, emailAction, router]);
 
   if (!validInvitationId) {
     return (
@@ -302,10 +309,27 @@ export function InvitationResponsePage() {
           </div>
         )}
 
+        {emailAction && !responseError && (
+          <div
+            role="status"
+            className="flex items-start gap-2.5 rounded-xl border border-primary/25 bg-primary/10 p-3.5 text-xs text-foreground"
+          >
+            <RiMailOpenLine
+              className="mt-0.5 size-4 shrink-0 text-primary"
+              aria-hidden="true"
+            />
+            <p>
+              {emailAction === "accept"
+                ? "Confirm below to accept this project invitation and join the team."
+                : "Confirm below to decline this project invitation."}
+            </p>
+          </div>
+        )}
+
         <div className="flex flex-col gap-2.5 sm:flex-row">
           <Button
             type="button"
-            variant="outline"
+            variant={emailAction === "reject" ? "destructive" : "outline"}
             size="lg"
             disabled={isBusy}
             onClick={handleReject}
@@ -318,6 +342,7 @@ export function InvitationResponsePage() {
           </Button>
           <Button
             type="button"
+            variant={emailAction === "reject" ? "outline" : "default"}
             size="lg"
             disabled={isBusy}
             onClick={handleAccept}

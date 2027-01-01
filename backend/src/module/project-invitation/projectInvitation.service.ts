@@ -240,8 +240,8 @@ export async function createProjectInvitationService(
         INVITED_BY: requester?.username ?? "A teammate",
         PROJECT_TITLE: project.title,
         INVITATION_URL: `${APP_URL}/invitations/${invitation.id}`,
-        ACCEPT_URL: `${APP_URL}/api/v1/project-invitations/${invitation.id}/accept`,
-        REJECT_URL: `${APP_URL}/api/v1/project-invitations/${invitation.id}/reject`,
+        ACCEPT_URL: `${APP_URL}/invitations/${invitation.id}?action=accept`,
+        REJECT_URL: `${APP_URL}/invitations/${invitation.id}?action=reject`,
         EXPIRES_IN: "7 days",
       },
     });
@@ -397,8 +397,8 @@ export async function resendProjectInvitationService(
           INVITED_BY: requester?.username ?? "A teammate",
           PROJECT_TITLE: project.title,
           INVITATION_URL: `${APP_URL}/invitations/${updatedInvitation.id}`,
-          ACCEPT_URL: `${APP_URL}/api/v1/project-invitations/${updatedInvitation.id}/accept`,
-          REJECT_URL: `${APP_URL}/api/v1/project-invitations/${updatedInvitation.id}/reject`,
+          ACCEPT_URL: `${APP_URL}/invitations/${updatedInvitation.id}?action=accept`,
+          REJECT_URL: `${APP_URL}/invitations/${updatedInvitation.id}?action=reject`,
           EXPIRES_IN: "7 days",
         },
       });
