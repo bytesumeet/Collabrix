@@ -6,8 +6,7 @@ Collabrix is a full-stack project management and team collaboration platform bui
 
 ## Live Demo
 
-- **Live App (Frontend):** [https://collabrix.sumits.dev](https://collabrix.sumits.dev)
-- **Backend API:** [https://api.collabrix.sumits.dev](https://api.collabrix.sumits.dev)
+- [https://collabrix.sumits.dev](https://collabrix.sumits.dev)
 
 ---
 
@@ -229,27 +228,3 @@ All API routes are mounted under `/api/v1`. Except where noted as public, routes
 - **Token Rotation & Revocation**: Refresh tokens are rotated atomically and hashed at rest; signing out, changing password, or resetting password increments `tokenVersion` to immediately invalidate existing tokens.
 - **Role Enforcement**: Project-level actions are checked server-side against `project_owner`, `project_admin`, and `member` memberships.
 - **Invitation Isolation**: Incoming invitation endpoints only return and allow responses for invitations addressed to the authenticated user. Outgoing management endpoints require `project_owner` or `project_admin`.
-
----
-
-## Deployment
-
-Collabrix is configured for separate frontend and backend deployments:
-
-- **Frontend**: `https://collabrix.sumits.dev`
-  - Set `NEXT_PUBLIC_BACKEND_URL=https://api.collabrix.sumits.dev`
-  - Set `NEXT_PUBLIC_APP_URL=https://collabrix.sumits.dev`
-  - Leave `NEXT_PUBLIC_API_URL=` empty for same-origin `/api/v1/*` rewrites and cookie forwarding.
-- **Backend**: `https://api.collabrix.sumits.dev`
-  - Set `APP_URL=https://collabrix.sumits.dev`
-  - Set `CORS_ORIGIN=https://collabrix.sumits.dev`
-  - Set `NODE_ENV=production` and `TRUST_PROXY=true` (when behind a reverse proxy).
-  - Configure all required database, JWT, and Resend environment variables.
-  - Upload the HTML templates from `backend/emails/` to Resend and map their template IDs in env.
-
----
-
-## GitHub Repository Suggestions
-
-- **Description:** Full-stack project management and team collaboration platform with tasks, work submissions, reviews, invitations, calendar, notifications, and real-time updates built with Next.js, Bun, Hono, Drizzle ORM, and PostgreSQL.
-- **Topics:** `project-management`, `team-collaboration`, `task-management`, `typescript`, `nextjs`, `react`, `tailwindcss`, `bun`, `hono`, `drizzle-orm`, `postgresql`, `realtime`
