@@ -4,6 +4,11 @@
 
 Collabrix is a full-stack project management and team collaboration platform built with **Next.js App Router**, **TypeScript**, **Tailwind CSS**, **Bun**, **Hono**, **Drizzle ORM**, and **PostgreSQL (Neon)**.
 
+## Live Demo
+
+- **Live App (Frontend):** [https://collabrix.sumits.dev](https://collabrix.sumits.dev)
+- **Backend API:** [https://api.collabrix.sumits.dev](https://api.collabrix.sumits.dev)
+
 ---
 
 ## Features
@@ -232,12 +237,19 @@ All API routes are mounted under `/api/v1`. Except where noted as public, routes
 Collabrix is configured for separate frontend and backend deployments:
 
 - **Frontend**: `https://collabrix.sumits.dev`
-  - Set `NEXT_PUBLIC_BACKEND_URL=https://collabrix-api.sumits.dev`
+  - Set `NEXT_PUBLIC_BACKEND_URL=https://api.collabrix.sumits.dev`
   - Set `NEXT_PUBLIC_APP_URL=https://collabrix.sumits.dev`
   - Leave `NEXT_PUBLIC_API_URL=` empty for same-origin `/api/v1/*` rewrites and cookie forwarding.
-- **Backend**: `https://collabrix-api.sumits.dev`
+- **Backend**: `https://api.collabrix.sumits.dev`
   - Set `APP_URL=https://collabrix.sumits.dev`
   - Set `CORS_ORIGIN=https://collabrix.sumits.dev`
   - Set `NODE_ENV=production` and `TRUST_PROXY=true` (when behind a reverse proxy).
   - Configure all required database, JWT, and Resend environment variables.
   - Upload the HTML templates from `backend/emails/` to Resend and map their template IDs in env.
+
+---
+
+## GitHub Repository Suggestions
+
+- **Description:** Full-stack project management and team collaboration platform with tasks, work submissions, reviews, invitations, calendar, notifications, and real-time updates built with Next.js, Bun, Hono, Drizzle ORM, and PostgreSQL.
+- **Topics:** `project-management`, `team-collaboration`, `task-management`, `typescript`, `nextjs`, `react`, `tailwindcss`, `bun`, `hono`, `drizzle-orm`, `postgresql`, `realtime`
